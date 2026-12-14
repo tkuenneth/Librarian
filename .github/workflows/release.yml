@@ -171,6 +171,8 @@ jobs:
             --ks-pass env:KEY_STORE_PASSWORD \
             --key-pass env:KEY_PASSWORD \
             --ks-key-alias "$ALIAS" \
+            --v2-signing-enabled true \
+            --v3-signing-enabled false \
             --out "$SIGNED_APK" \
             "$ALIGNED_APK"
 
