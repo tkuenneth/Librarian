@@ -42,6 +42,20 @@ file carries everything a session needs. It is the only place for working rules 
 - `./gradlew :app:assembleDebug`
 - `ANDROID_SERIAL=<serial> ./gradlew :app:installDebug` (always name the device)
 
+## Releases
+
+- The repo is public. A pushed git tag starts `.github/workflows/release.yml`, which builds the
+  minified release APK, signs it with Thomas's Librarian key from the repo secrets (`SIGNING_KEY`,
+  `KEY_STORE_PASSWORD`, `KEY_PASSWORD`, `ALIAS`) and publishes it as a GitHub Release. Obtainium on
+  his phone installs from there.
+- The tag is the version name and the workflow's run number is the version code, passed in as
+  `release.versionName` and `release.versionCode`. The numbers in `app/build.gradle.kts` are only
+  the fallback for local builds and are not bumped for a release.
+- **Only Thomas decides when a tag is pushed.** Claude tags and pushes one only when he asks for a
+  release in that request.
+- The release build is minified. After a change to dependencies, navigation keys or anything else
+  R8 could touch, build `:app:assembleRelease` once before calling the step done.
+
 ## Working rules
 
 - **Read before writing.** For anything built on a library (Navigation 3, CameraX, Material, LiteRT),

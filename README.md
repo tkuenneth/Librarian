@@ -3,6 +3,8 @@
 *Librarian* recognizes your vinyl records and CDs with the camera and keeps them in a library. The
 recognition runs on the device.
 
+<a href='https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.tkuenneth.librarian%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftkuenneth%2FLibrarian%22%2C%22author%22%3A%22tkuenneth%22%2C%22name%22%3A%22Librarian%22%7D'><img height="80" alt='Get it on Obtainium' src='artwork/badge_obtainium.png'/></a>
+
 The app is at its very beginning: *Scan* shows the camera preview, *Library* is still empty, and no
 model is built in yet.
 
@@ -11,6 +13,10 @@ model is built in yet.
 - `./gradlew :app:assembleDebug` (builds the debug APK)
 - `./gradlew :app:testDebugUnitTest` (runs the tests)
 - `./gradlew :app:lintDebug` (runs lint)
+
+## Release
+
+- `git tag 0.1.0 && git push origin 0.1.0` (GitHub builds, signs and publishes the APK of that tag)
 
 ## License
 

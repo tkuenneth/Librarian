@@ -18,8 +18,8 @@ android {
         applicationId = "dev.tkuenneth.librarian"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.gradleProperty("release.versionCode").map(String::toInt).getOrElse(1)
+        versionName = providers.gradleProperty("release.versionName").getOrElse("0.1.0")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -88,6 +88,11 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
+    constraints {
+        implementation(libs.guava) {
+            because("CameraX 1.7.0 asks for Guava 33.2.1, which lacks the j2objc annotations R8 needs (google/guava#7397)")
+        }
+    }
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
