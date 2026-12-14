@@ -16,7 +16,7 @@ model is built in yet.
 
 ## Release
 
-- `git tag 0.1.0 && git push origin 0.1.0` (GitHub builds, signs and publishes the APK of that tag)
+- `git tag 0.0.1 && git push origin 0.0.1` (GitHub builds, signs and publishes the APK of that tag)
 
 ## License
 
