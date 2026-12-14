@@ -1,0 +1,86 @@
+/*
+ * Copyright 2026 Thomas Künneth
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.tkuenneth.librarian
+
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import dagger.hilt.android.testing.HiltAndroidRule
+import dagger.hilt.android.testing.HiltAndroidTest
+import dagger.hilt.android.testing.HiltTestApplication
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@HiltAndroidTest
+@RunWith(RobolectricTestRunner::class)
+@Config(application = HiltTestApplication::class)
+class LibrarianAppTest {
+
+    @get:Rule(order = 0)
+    val hiltRule = HiltAndroidRule(this)
+
+    @get:Rule(order = 1)
+    val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    private val scan get() = composeTestRule.activity.getString(R.string.scan)
+    private val library get() = composeTestRule.activity.getString(R.string.library)
+    private val allowCamera get() = composeTestRule.activity.getString(R.string.allow_camera)
+    private val libraryEmpty get() = composeTestRule.activity.getString(R.string.library_empty)
+
+    @Test
+    fun theAppStartsOnScan() {
+        composeTestRule.onNodeWithText(scan).assertIsSelected()
+        composeTestRule.onNodeWithText(library).assertIsNotSelected()
+        composeTestRule.onNodeWithText(allowCamera).assertIsDisplayed()
+    }
+
+    @Test
+    fun choosingLibrary_showsTheLibrary() {
+        composeTestRule.onNodeWithText(library).performClick()
+
+        composeTestRule.onNodeWithText(library).assertIsSelected()
+        composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
+        composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
+    }
+
+    @Test
+    fun theChosenDestination_survivesARecreation() {
+        composeTestRule.onNodeWithText(library).performClick()
+
+        composeTestRule.activityRule.scenario.recreate()
+
+        composeTestRule.onNodeWithText(library).assertIsSelected()
+        composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
+    }
+
+    @Test
+    fun backOnLibrary_returnsToScan() {
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
+
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+
+        composeTestRule.onNodeWithText(scan).assertIsSelected()
+        composeTestRule.onNodeWithText(allowCamera).assertIsDisplayed()
+    }
+}

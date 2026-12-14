@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Librarian</string>
+    <string name="scan">Scan</string>
+    <string name="library">Library</string>
+    <string name="camera_permission_rationale">Librarian uses the camera to recognize your vinyl records and CDs.</string>
+    <string name="allow_camera">Allow camera access</string>
+    <string name="library_empty">Nothing scanned yet</string>
+    <string name="media_format_vinyl">Vinyl</string>
+    <string name="media_format_cd">CD</string>
+</resources>
