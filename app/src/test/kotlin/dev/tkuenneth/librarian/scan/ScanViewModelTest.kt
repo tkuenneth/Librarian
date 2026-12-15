@@ -64,21 +64,29 @@ class ScanViewModelTest {
         observe()
     }
 
-    private suspend fun show(record: RecognizedRecord?) {
+    private suspend fun recognize(record: RecognizedRecord?) {
         recognizer.recognized = record
+        viewModel.capture()
         camera.frames.emit(frame)
     }
 
     @Test
-    fun withoutTheModel_theStateAsksForItAndTakesNoFrames() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
+    fun beforeTheModelIsKnown_nothingIsCaptured() = runTest {
+        viewModel.capture()
+        assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun withoutTheModel_theStateAsksForItAndNothingIsCaptured() = runTest {
+        observe()
+        viewModel.capture()
         assertEquals(ScanState.ModelMissing, viewModel.state.value)
         assertEquals(0, camera.frames.subscriptionCount.value)
     }
 
     @Test
     fun downloadingTheModel_isAskedOfTheStoreAndShownWithItsProgress() = runTest {
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
+        observe()
         viewModel.downloadModel()
         modelStore.state.value = ModelState.Downloading(HALF)
         assertEquals(1, modelStore.downloads)
@@ -86,24 +94,37 @@ class ScanViewModelTest {
     }
 
     @Test
-    fun withTheModel_framesAreTakenOnlyWhileTheStateIsObserved() = runTest {
-        modelStore.state.value = ModelState.Ready(MODEL_PATH)
+    fun withTheModel_noFrameIsTakenUntilTheButtonIsPressed() = runTest {
+        observeWithModel()
+        assertEquals(ScanState.Ready, viewModel.state.value)
         assertEquals(0, camera.frames.subscriptionCount.value)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
-        assertEquals(ScanState.Scanning, viewModel.state.value)
+        viewModel.capture()
+        assertEquals(ScanState.Recognizing, viewModel.state.value)
         assertEquals(1, camera.frames.subscriptionCount.value)
     }
 
     @Test
-    fun whileTheModelStarts_thatIsShownAndNoFramesAreTaken() = runTest {
+    fun onePress_sendsOneFrameToTheModel() = runTest {
+        observeWithModel()
+        viewModel.capture()
+        viewModel.capture()
+        assertEquals(1, camera.frames.subscriptionCount.value)
+        camera.frames.emit(frame)
+        camera.frames.emit(frame)
+        assertEquals(1, recognizer.recognitions)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun whileTheModelStarts_thatIsShownAndNothingIsCaptured() = runTest {
         recognizer.loadGate.value = false
         observeWithModel()
+        viewModel.capture()
         assertEquals(ScanState.ModelStarting, viewModel.state.value)
         assertEquals(listOf(MODEL_PATH), recognizer.modelPaths)
         assertEquals(0, camera.frames.subscriptionCount.value)
         recognizer.loadGate.value = true
-        assertEquals(ScanState.Scanning, viewModel.state.value)
-        assertEquals(1, camera.frames.subscriptionCount.value)
+        assertEquals(ScanState.Ready, viewModel.state.value)
     }
 
     @Test
@@ -112,7 +133,6 @@ class ScanViewModelTest {
         observeWithModel()
         assertEquals(ScanState.ModelStartFailed, viewModel.state.value)
         assertEquals(1, modelStore.refreshes)
-        assertEquals(0, camera.frames.subscriptionCount.value)
     }
 
     @Test
@@ -123,33 +143,33 @@ class ScanViewModelTest {
         testScheduler.advanceTimeBy(STOP_TIMEOUT_MILLIS + 1)
         observe()
         assertEquals(listOf(MODEL_PATH), recognizer.modelPaths)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
+        assertEquals(ScanState.Ready, viewModel.state.value)
     }
 
     @Test
-    fun aFrameWithoutARecord_keepsScanning() = runTest {
+    fun aPictureWithoutARecord_isReportedAndAnotherCanBeTaken() = runTest {
         observeWithModel()
-        show(null)
-        assertEquals(1, recognizer.recognitions)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
+        recognize(null)
+        assertEquals(ScanState.NotRecognized, viewModel.state.value)
+        viewModel.resume()
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
     }
 
     @Test
-    fun aRecordThatIsNotStored_isOfferedAndScanningStops() = runTest {
+    fun aRecordThatIsNotStored_isOffered() = runTest {
         observeWithModel()
-        show(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
-        assertEquals(0, camera.frames.subscriptionCount.value)
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
     }
 
     @Test
-    fun aRecordThatIsStored_isConfirmedWhateverItsCaseAndScanningStops() = runTest {
+    fun aRecordThatIsStored_isFoundWhateverItsCase() = runTest {
         repository.save(NIGHT_FERRY)
         observeWithModel()
         val shouted = NIGHT_FERRY.copy(artist = " ${NIGHT_FERRY.artist.uppercase()} ", album = NIGHT_FERRY.album.lowercase())
-        show(shouted)
-        assertEquals(ScanState.Stored(shouted, feedbackPending = true), viewModel.state.value)
-        assertEquals(0, camera.frames.subscriptionCount.value)
+        recognize(shouted)
+        assertEquals(ScanState.Stored(shouted), viewModel.state.value)
     }
 
     @Test
@@ -157,56 +177,57 @@ class ScanViewModelTest {
         repository.save(NIGHT_FERRY)
         observeWithModel()
         val single = NIGHT_FERRY.copy(kind = GLASS_HARBOUR.kind)
-        show(single)
-        assertEquals(ScanState.New(single, feedbackPending = true), viewModel.state.value)
+        recognize(single)
+        assertEquals(ScanState.New(single), viewModel.state.value)
     }
 
     @Test
-    fun saving_storesTheRecordClosesTheDialogAndScansAgain() = runTest {
+    fun saving_storesTheRecordAndClosesTheDialog() = runTest {
         observeWithModel()
-        show(NIGHT_FERRY)
+        recognize(NIGHT_FERRY)
         viewModel.save()
         assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
-        assertEquals(ScanState.Scanning, viewModel.state.value)
-        assertEquals(1, camera.frames.subscriptionCount.value)
+        assertEquals(ScanState.Ready, viewModel.state.value)
     }
 
     @Test
-    fun theRecordJustSaved_isNotOfferedAgainWhileItStaysInView() = runTest {
+    fun dismissing_storesNothingAndTheSameRecordCanBeCapturedAgain() = runTest {
         observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.save()
-        show(NIGHT_FERRY)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
+        recognize(NIGHT_FERRY)
+        viewModel.resume()
+        assertTrue(repository.records.value.isEmpty())
+        assertEquals(ScanState.Ready, viewModel.state.value)
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
     }
 
     @Test
-    fun showingAStoredRecordInTheLibrary_selectsItThereAndScansAgain() = runTest {
+    fun showingAStoredRecordInTheLibrary_selectsItThereAndClosesTheDialog() = runTest {
         repository.save(GLASS_HARBOUR)
         repository.save(NIGHT_FERRY)
         observeWithModel()
-        show(GLASS_HARBOUR)
+        recognize(GLASS_HARBOUR)
         viewModel.showInLibrary()
         assertEquals(setOf(repository.idOf(GLASS_HARBOUR)), selection.selectedIds.value)
         assertEquals(repository.idOf(GLASS_HARBOUR), selection.revealId.value)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
+        assertEquals(ScanState.Ready, viewModel.state.value)
     }
 
     @Test
     fun aNewRecord_cannotBeShownInTheLibrary() = runTest {
         observeWithModel()
-        show(NIGHT_FERRY)
+        recognize(NIGHT_FERRY)
         viewModel.showInLibrary()
         assertTrue(selection.selectedIds.value.isEmpty())
-        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
     }
 
     @Test
     fun aRecognizedCover_isShownAndSavedWithTheRecord() = runTest {
         recognizer.cover = frame
         observeWithModel()
-        show(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true, cover = frame), viewModel.state.value)
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY, cover = frame), viewModel.state.value)
         viewModel.save()
         assertSame(frame, repository.covers[NIGHT_FERRY])
     }
@@ -216,81 +237,20 @@ class ScanViewModelTest {
         repository.save(NIGHT_FERRY)
         recognizer.cover = frame
         observeWithModel()
-        show(NIGHT_FERRY)
-        assertEquals(ScanState.Stored(NIGHT_FERRY, feedbackPending = true, cover = frame), viewModel.state.value)
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.Stored(NIGHT_FERRY, cover = frame), viewModel.state.value)
     }
 
     @Test
-    fun dismissing_storesNothingAndScansAgain() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.resume()
-        assertTrue(repository.records.value.isEmpty())
-        assertEquals(ScanState.Scanning, viewModel.state.value)
-        assertEquals(1, camera.frames.subscriptionCount.value)
-    }
-
-    @Test
-    fun aDismissedRecordStillInView_isNotOfferedAgain() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.resume()
-        camera.frames.emit(frame)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
-    }
-
-    @Test
-    fun aDismissedRecord_isOfferedAgainOnceItHasLeftTheView() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.resume()
-        show(null)
-        show(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
-    }
-
-    @Test
-    fun afterADismissal_anotherRecordIsOffered() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.resume()
-        show(GLASS_HARBOUR)
-        assertEquals(ScanState.New(GLASS_HARBOUR, feedbackPending = true), viewModel.state.value)
-    }
-
-    @Test
-    fun continuingAfterAStoredRecord_scansAgainAndIgnoresItWhileInView() = runTest {
-        repository.save(NIGHT_FERRY)
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.resume()
-        camera.frames.emit(frame)
-        assertEquals(ScanState.Scanning, viewModel.state.value)
-    }
-
-    @Test
-    fun onceTheFeedbackIsGiven_itIsNoLongerPendingAndTheRecordStays() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        viewModel.feedbackGiven()
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
-        assertEquals(0, camera.frames.subscriptionCount.value)
-    }
-
-    @Test
-    fun whileARecordIsShown_theModelSeesNoFurtherFrames() = runTest {
-        observeWithModel()
-        show(NIGHT_FERRY)
-        camera.frames.emit(frame)
-        assertEquals(1, recognizer.recognitions)
-    }
-
-    @Test
-    fun aModelThatFails_isReported() = runTest {
+    fun aModelThatFails_isReportedAndAnotherPictureCanBeTaken() = runTest {
         observeWithModel()
         recognizer.failure = IllegalStateException()
-        camera.frames.emit(frame)
+        recognize(NIGHT_FERRY)
         assertEquals(ScanState.Failed, viewModel.state.value)
+        recognizer.failure = null
+        viewModel.resume()
+        recognize(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
     }
 
     private companion object {

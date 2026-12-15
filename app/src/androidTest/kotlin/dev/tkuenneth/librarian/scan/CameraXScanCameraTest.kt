@@ -70,21 +70,14 @@ class CameraXScanCameraTest {
     }
 
     @Test
-    fun aSquareScanArea_deliversSquareFrames() {
-        val frame = firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0, squareScanArea = true))
-        assertThat(frame.width).isGreaterThan(0)
-        assertThat(frame.width).isEqualTo(frame.height)
-    }
-
-    @Test
     fun frames_areLargerThanCameraXDeliversByDefault() {
-        val frame = firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0, squareScanArea = true))
+        val frame = firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
         assertThat(frame.width).isGreaterThan(DEFAULT_ANALYSIS_SHORT_SIDE)
     }
 
     @Test
     fun theWholePreview_deliversUprightFramesWithItsProportions() {
-        val frame = firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0, squareScanArea = false))
+        val frame = firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
         assertThat(frame.width.toFloat() / frame.height)
             .isWithin(PROPORTION_TOLERANCE)
             .of(PREVIEW_WIDTH.toFloat() / PREVIEW_HEIGHT)
@@ -92,7 +85,7 @@ class CameraXScanCameraTest {
 
     @Test
     fun onceTheCameraIsNoLongerShown_thePreviewIsGone() {
-        firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0, squareScanArea = true))
+        firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
         assertThat(camera.surfaceRequest.value).isNull()
     }
 

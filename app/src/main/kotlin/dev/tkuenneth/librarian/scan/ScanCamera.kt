@@ -19,7 +19,6 @@ package dev.tkuenneth.librarian.scan
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.graphics.Rect
 import android.util.Rational
 import android.util.Size
 import androidx.camera.core.CameraSelector
@@ -48,7 +47,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
 
-data class Viewfinder(val width: Int, val height: Int, val rotation: Int, val squareScanArea: Boolean)
+data class Viewfinder(val width: Int, val height: Int, val rotation: Int)
 
 interface ScanCamera {
     val surfaceRequest: StateFlow<SurfaceRequest?>
@@ -78,13 +77,11 @@ class CameraXScanCamera @Inject constructor(
         )
         .build()
 
-    @Volatile
-    private var squareScanArea = true
 
     override val frames: Flow<Bitmap> = callbackFlow {
         val executor = Executors.newSingleThreadExecutor()
         analysis.setAnalyzer(executor) { image ->
-            image.use { trySendBlocking(it.scanArea(squareScanArea)) }
+            image.use { trySendBlocking(it.visibleArea()) }
         }
         awaitClose {
             analysis.clearAnalyzer()
@@ -94,7 +91,6 @@ class CameraXScanCamera @Inject constructor(
 
     override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) {
         val cameraProvider = ProcessCameraProvider.awaitInstance(context)
-        squareScanArea = viewfinder.squareScanArea
         val viewPort = ViewPort.Builder(Rational(viewfinder.width, viewfinder.height), viewfinder.rotation)
             .setScaleType(ViewPort.FILL_CENTER)
             .build()
@@ -117,16 +113,9 @@ class CameraXScanCamera @Inject constructor(
     }
 }
 
-private fun ImageProxy.scanArea(square: Boolean): Bitmap {
-    val area = scanRect(cropRect, square)
+private fun ImageProxy.visibleArea(): Bitmap {
     val upright = Matrix().apply { postRotate(imageInfo.rotationDegrees.toFloat()) }
-    return Bitmap.createBitmap(toBitmap(), area.left, area.top, area.width(), area.height(), upright, true)
-}
-
-internal fun scanRect(visible: Rect, square: Boolean): Rect {
-    if (!square) return visible
-    val side = minOf(visible.width(), visible.height())
-    val left = visible.left + (visible.width() - side) / 2
-    val top = visible.top + (visible.height() - side) / 2
-    return Rect(left, top, left + side, top + side)
+    return Bitmap.createBitmap(
+        toBitmap(), cropRect.left, cropRect.top, cropRect.width(), cropRect.height(), upright, true
+    )
 }

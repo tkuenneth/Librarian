@@ -25,9 +25,6 @@ data class RecognizedRecord(val artist: String, val album: String, val kind: Rec
     val artistKey: String get() = artist.matchKey()
 
     val albumKey: String get() = album.matchKey()
-
-    fun matches(other: RecognizedRecord): Boolean =
-        artistKey == other.artistKey && albumKey == other.albumKey && kind == other.kind
 }
 
 enum class RecordKind(@param:StringRes val label: Int) {

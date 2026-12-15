@@ -20,27 +20,14 @@ import android.graphics.Bitmap
 import dev.tkuenneth.librarian.record.RecognizedRecord
 
 sealed interface ScanState {
-    data object Scanning : ScanState
+    data object Ready : ScanState
+    data object Recognizing : ScanState
+    data object NotRecognized : ScanState
     data object ModelMissing : ScanState
     data class ModelDownloading(val fraction: Float?) : ScanState
     data object ModelStarting : ScanState
     data object ModelStartFailed : ScanState
-    sealed interface Found : ScanState {
-        val record: RecognizedRecord
-        val feedbackPending: Boolean
-        val cover: Bitmap?
-    }
-
-    data class Stored(
-        override val record: RecognizedRecord,
-        override val feedbackPending: Boolean = false,
-        override val cover: Bitmap? = null,
-    ) : Found
-
-    data class New(
-        override val record: RecognizedRecord,
-        override val feedbackPending: Boolean = false,
-        override val cover: Bitmap? = null,
-    ) : Found
+    data class Stored(val record: RecognizedRecord, val cover: Bitmap? = null) : ScanState
+    data class New(val record: RecognizedRecord, val cover: Bitmap? = null) : ScanState
     data object Failed : ScanState
 }

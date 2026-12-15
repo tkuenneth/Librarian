@@ -34,18 +34,18 @@ import dev.tkuenneth.librarian.record.RecordKind
 private val record = RecognizedRecord(artist = "The Paper Lanterns", album = "Night Ferry", kind = RecordKind.Lp)
 
 @Composable
-private fun Scan(state: ScanState, squareScanArea: Boolean = true) {
+private fun Scan(state: ScanState) {
     LibrarianTheme {
         ScanScreen(
             hasCameraPermission = true,
             cameraPermanentlyDenied = false,
-            squareScanArea = squareScanArea,
             surfaceRequest = null,
             state = state,
             onRequestCameraPermission = {},
             onOpenSettings = {},
             onViewfinderSize = {},
             onDownloadModel = {},
+            onCapture = {},
             onSave = {},
             onResume = {},
             onShowInLibrary = {},
@@ -56,12 +56,22 @@ private fun Scan(state: ScanState, squareScanArea: Boolean = true) {
 @PreviewTest
 @TallWindows
 @Composable
-fun SquareScanArea() = Scan(ScanState.Scanning)
+fun ReadyInATallWindow() = Scan(ScanState.Ready)
 
 @PreviewTest
 @LowWindows
 @Composable
-fun WholePreviewScanArea() = Scan(ScanState.Scanning, squareScanArea = false)
+fun ReadyInALowWindow() = Scan(ScanState.Ready)
+
+@PreviewTest
+@Phone
+@Composable
+fun Recognizing() = Scan(ScanState.Recognizing)
+
+@PreviewTest
+@Phone
+@Composable
+fun NotRecognized() = Scan(ScanState.NotRecognized)
 
 @PreviewTest
 @Phone

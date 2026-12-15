@@ -23,19 +23,20 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.data.RecordRepository
-import dev.tkuenneth.librarian.record.RecognizedRecord
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -50,7 +51,7 @@ class ScanViewModel @Inject constructor(
 
     val surfaceRequest: StateFlow<SurfaceRequest?> = camera.surfaceRequest
 
-    private val session = MutableStateFlow(Session())
+    private val overlay = MutableStateFlow<ScanState?>(null)
 
     val state: StateFlow<ScanState> = modelStore.state.flatMapLatest { model ->
         when (model) {
@@ -58,13 +59,13 @@ class ScanViewModel @Inject constructor(
             is ModelState.Downloading -> flowOf(ScanState.ModelDownloading(model.fraction))
             is ModelState.Ready -> recognizer.ready.flatMapLatest { ready ->
                 if (ready) {
-                    session.flatMapLatest { current -> current.overlay?.let(::flowOf) ?: scan(current.ignored) }
+                    overlay.map { it ?: ScanState.Ready }
                 } else {
                     start(model.path)
                 }
             }
         }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScanState.Scanning)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScanState.ModelStarting)
 
     suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) =
         camera.show(lifecycleOwner, viewfinder)
@@ -73,32 +74,43 @@ class ScanViewModel @Inject constructor(
         viewModelScope.launch { modelStore.download() }
     }
 
+    fun capture() {
+        if (state.value != ScanState.Ready) return
+        overlay.value = ScanState.Recognizing
+        viewModelScope.launch {
+            overlay.value = try {
+                val recognition = recognizer.recognize(camera.frames.first())
+                when {
+                    recognition == null -> ScanState.NotRecognized
+                    records.contains(recognition.record) -> ScanState.Stored(recognition.record, recognition.cover)
+                    else -> ScanState.New(recognition.record, recognition.cover)
+                }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                ScanState.Failed
+            }
+        }
+    }
+
     fun save() {
-        val new = session.value.overlay as? ScanState.New ?: return
+        val new = overlay.value as? ScanState.New ?: return
         viewModelScope.launch {
             records.save(new.record, new.cover)
-            session.update { Session(ignored = new.record) }
+            resume()
         }
     }
 
     fun showInLibrary() {
-        val stored = session.value.overlay as? ScanState.Stored ?: return
+        val stored = overlay.value as? ScanState.Stored ?: return
         viewModelScope.launch {
             records.idOf(stored.record)?.let(librarySelection::show)
             resume()
         }
     }
 
-    fun resume() = session.update { Session(ignored = (it.overlay as? ScanState.Found)?.record ?: it.ignored) }
-
-    fun feedbackGiven() = session.update {
-        it.copy(
-            overlay = when (val overlay = it.overlay) {
-                is ScanState.Stored -> overlay.copy(feedbackPending = false)
-                is ScanState.New -> overlay.copy(feedbackPending = false)
-                else -> overlay
-            }
-        )
+    fun resume() {
+        overlay.value = null
     }
 
     override fun onCleared() = recognizer.close()
@@ -110,26 +122,6 @@ class ScanViewModel @Inject constructor(
         modelStore.refresh()
         emit(ScanState.ModelStartFailed)
     }
-
-    private fun scan(ignored: RecognizedRecord?): Flow<ScanState> = flow<ScanState> {
-        emit(ScanState.Scanning)
-        camera.frames.collect { frame ->
-            val recognition = recognizer.recognize(frame)
-            val record = recognition?.record
-            when {
-                record == null -> if (ignored != null) session.update { it.copy(ignored = null) }
-                ignored?.matches(record) == true -> Unit
-                records.contains(record) -> session.update {
-                    it.copy(overlay = ScanState.Stored(record, feedbackPending = true, cover = recognition.cover))
-                }
-                else -> session.update {
-                    it.copy(overlay = ScanState.New(record, feedbackPending = true, cover = recognition.cover))
-                }
-            }
-        }
-    }.catch { emit(ScanState.Failed) }
-
-    private data class Session(val overlay: ScanState? = null, val ignored: RecognizedRecord? = null)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

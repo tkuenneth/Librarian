@@ -7,24 +7,21 @@ file carries everything a session needs. It is the only place for working rules 
 ## The product
 
 - Two top-level destinations: **Scan** and **Library**.
-- **Scan** shows a permanent camera preview. The newest frame goes to a **local** model whenever the
-  model is free; it reads artist, album and LP or Single from a vinyl record. No frame leaves the
-  device.
-- In a window of at least medium height the scan area is a square in the middle of the preview, as
-  wide as the preview's shorter side, with the rest dimmed. In a compact-height window (a phone on
-  its side) the whole preview is the scan area. The model gets exactly that area, cropped from the
-  camera frame by proportion, upright, unscaled and without lossy compression.
+- **Scan** shows a permanent camera preview and a capture FAB. Only a press on the FAB sends one
+  picture to a **local** model, which reads artist, album and LP or Single from a vinyl record. No
+  picture leaves the device. The model gets what the preview shows: cropped from the camera frame by
+  proportion, upright, unscaled and without lossy compression.
+- The FAB sits in the `floatingActionButton` slot of Scan's own `Scaffold` (never in the navigation
+  rail), is medium, and large in an expanded-width window, as in codescantoclipboard. A press buzzes
+  at once (`HapticFeedbackType.Confirm`); the answer does not. While the model works the FAB is hidden
+  and a `ContainedLoadingIndicator` shows.
 - The model is loaded as soon as Scan shows and the file is there; meanwhile a card with a progress
-  bar says so (Material 3: a progress indicator for waits over 5 seconds). No frame is taken before
-  the model is loaded.
-- A recognized record gives one haptic confirmation (`HapticFeedbackType.Confirm`, the route Google's
-  haptics guide recommends). The pending feedback is part of the state and cleared once given.
+  bar says so (Material 3: a progress indicator for waits over 5 seconds).
 - A recognized record is looked up in the library and shown in a Material `AlertDialog`: the cover
   and artist and album as its content. New: *Dismiss* and *Save*. Stored: *Dismiss* and *Show in
   library*, which switches to the Library, selects the record and scrolls to it. Every button closes
-  the dialog. While it shows, no frame goes to the model; the preview keeps running. A record that
-  was saved or dismissed is ignored until something else or nothing is in view. Thomas rejected
-  three hand-built card layouts before this: use the standard component.
+  the dialog. A picture without a record, or a model error, is reported in a dialog too. Thomas
+  rejected three hand-built card layouts before this: use the standard component.
 - The model also reports where the cover is (`box_2d`, `[y1, x1, y2, x2]` on a 1000x1000 grid, the
   format Google's Gemma image guide documents). The app crops the frame to it, shows the cover in the
   dialog, and *Save* stores it as a JPEG file in the app's storage with the record. An answer without
@@ -53,10 +50,12 @@ file carries everything a session needs. It is the only place for working rules 
 - **CameraX** with `CameraXViewfinder` (never `PreviewView` in an `AndroidView`). `ScanCamera` is the
   seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests. Preview and analysis share one
   `ViewPort`, so the analysis frame's `cropRect` is what the preview shows; a frame is only converted
-  when the model is free for it. `CameraXScanCameraTest` proves this with the emulator's camera,
+  after a press on the FAB. `CameraXScanCameraTest` proves this with the emulator's camera,
   because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
-  thread, a fresh conversation per frame, and the answer parsed from JSON by `parseRecord`.
+  thread, a fresh conversation per picture, the answer collected from `sendMessageAsync` (the guide's
+  route for coroutines) and parsed from JSON by `parseRecord`. Multi-Token Prediction is on, as the
+  LiteRT-LM guide recommends for every GPU task.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
 - **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`. No release
   has shipped a database yet, so the schema stays at version 1 and is changed in place; a migration
@@ -64,8 +63,8 @@ file carries everything a session needs. It is the only place for working rules 
   `RecordRepository` is the seam; the Room implementation is tested on an emulator
   (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
 - `ScanViewModel.state` is one flow of `ScanState`, derived from the model file's state, the
-  recognizer's `ready` flow and one `MutableStateFlow` holding what the session set (the shown record
-  and the ignored one). It scans only while it is collected, the model is loaded and no record shows.
+  recognizer's `ready` flow and one `MutableStateFlow` holding what the last press led to
+  (working, a record, no record, an error), or nothing.
 - **Hilt** for injection. `ScanModule` and `DataModule` bind the seams; tests replace them with
   `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
 - Two dependency constraints exist only for R8 (Guava for CameraX, WorkManager for LiteRT-LM); the
@@ -73,8 +72,9 @@ file carries everything a session needs. It is the only place for working rules 
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
-- Every destination's root is a `Surface` that fills the screen. Navigation 3 shows both destinations
-  during a transition, so a destination without its own surface is see-through for that time.
+- Every destination's root is a `Surface` or a `Scaffold` that fills the screen. Navigation 3 shows
+  both destinations during a transition, so a destination without its own surface is see-through for
+  that time.
 - The debug build installs beside a release build (`.debug` suffix, "Librarian (Debug)").
 
 ## Commands

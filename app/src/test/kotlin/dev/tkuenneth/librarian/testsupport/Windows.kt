@@ -18,3 +18,4 @@ package dev.tkuenneth.librarian.testsupport
 
 const val UPRIGHT_PHONE_WINDOW = "w400dp-h800dp"
 const val PHONE_ON_ITS_SIDE_WINDOW = "w800dp-h400dp"
+const val EXPANDED_WINDOW = "w900dp-h400dp"

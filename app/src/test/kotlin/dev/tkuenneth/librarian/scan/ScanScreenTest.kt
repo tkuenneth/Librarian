@@ -17,21 +17,39 @@
 package dev.tkuenneth.librarian.scan
 
 import android.content.Context
+import androidx.compose.ui.test.DeviceConfigurationOverride
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEqualTo
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.width
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.testsupport.EXPANDED_WINDOW
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
+import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
+import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 class ScanScreenTest {
@@ -44,6 +62,7 @@ class ScanScreenTest {
     private val downloadModel = context.getString(R.string.download_model)
     private val save = context.getString(R.string.save)
     private val dismiss = context.getString(R.string.dismiss)
+    private val captureButton = context.getString(R.string.recognize_record)
     private val showInLibrary = context.getString(R.string.show_in_library)
     private val events = mutableListOf<String>()
 
@@ -51,25 +70,25 @@ class ScanScreenTest {
         state: ScanState,
         hasCameraPermission: Boolean = true,
         cameraPermanentlyDenied: Boolean = false,
-        squareScanArea: Boolean = true,
+        insets: WindowInsetsCompat = WindowInsetsCompat.Builder().build(),
     ) {
         composeTestRule.setContent {
-            LibrarianTheme {
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) { LibrarianTheme {
                 ScanScreen(
                     hasCameraPermission = hasCameraPermission,
                     cameraPermanentlyDenied = cameraPermanentlyDenied,
-                    squareScanArea = squareScanArea,
                     surfaceRequest = null,
                     state = state,
                     onRequestCameraPermission = { events += PERMISSION },
                     onOpenSettings = { events += SETTINGS },
                     onViewfinderSize = {},
                     onDownloadModel = { events += DOWNLOAD },
+                    onCapture = { events += CAPTURE },
                     onSave = { events += SAVE },
                     onResume = { events += RESUME },
                     onShowInLibrary = { events += SHOW },
                 )
-            }
+            } }
         }
     }
 
@@ -90,7 +109,7 @@ class ScanScreenTest {
 
     @Test
     fun aPermanentlyDeniedPermission_leadsToTheSettingsInsteadOfAskingAgain() {
-        show(ScanState.Scanning, hasCameraPermission = false, cameraPermanentlyDenied = true)
+        show(ScanState.Ready, hasCameraPermission = false, cameraPermanentlyDenied = true)
         composeTestRule.onNodeWithText(context.getString(R.string.camera_permission_denied)).assertIsDisplayed()
         composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.getString(R.string.open_settings)).performClick()
@@ -98,8 +117,8 @@ class ScanScreenTest {
     }
 
     @Test
-    fun whileScanning_nothingCoversThePreview() {
-        show(ScanState.Scanning)
+    fun whenReady_nothingCoversThePreview() {
+        show(ScanState.Ready)
         composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
         composeTestRule.onNodeWithText(downloadModel).assertDoesNotExist()
         composeTestRule.onNodeWithText(save).assertDoesNotExist()
@@ -121,21 +140,62 @@ class ScanScreenTest {
     }
 
     @Test
-    fun aSquareScanArea_dimsTheRestOfThePreview() {
-        show(ScanState.Scanning)
-        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertExists()
+    fun whenReady_theButtonCaptures() {
+        show(ScanState.Ready)
+        composeTestRule.onNodeWithContentDescription(captureButton).assertIsDisplayed().performClick()
+        assertEquals(listOf(CAPTURE), events)
     }
 
     @Test
-    fun aScanAreaThatIsTheWholePreview_dimsNothing() {
-        show(ScanState.Scanning, squareScanArea = false)
-        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
+    fun whileTheModelWorks_thatIsShownAndTheButtonDoesNothing() {
+        show(ScanState.Recognizing)
+        composeTestRule.onNodeWithTag(RECOGNIZING_TAG).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(captureButton).performClick()
+        assertTrue(events.isEmpty())
     }
 
     @Test
-    fun withoutTheCamera_nothingIsDimmed() {
-        show(ScanState.Scanning, hasCameraPermission = false)
-        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
+    fun withoutTheCamera_theButtonDoesNothing() {
+        show(ScanState.Ready, hasCameraPermission = false)
+        composeTestRule.onNodeWithContentDescription(captureButton).performClick()
+        assertTrue(events.isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
+    fun onAnUprightPhone_theButtonIsMediumAndAtTheLowerRight() = assertButton(MEDIUM_FAB)
+
+    @Test
+    @Config(qualifiers = PHONE_ON_ITS_SIDE_WINDOW)
+    fun inAMediumWideWindow_theButtonIsMediumAndAtTheLowerRight() = assertButton(MEDIUM_FAB)
+
+    @Test
+    @Config(qualifiers = EXPANDED_WINDOW)
+    fun inAnExpandedWindow_theButtonIsLargeAndAtTheLowerRight() = assertButton(LARGE_FAB)
+
+    @Test
+    fun theButton_staysClearOfTheNavigationBarAndTheCameraCutout() {
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, NAVIGATION_BAR))
+            .setInsets(WindowInsetsCompat.Type.displayCutout(), Insets.of(0, 0, CUTOUT, 0))
+            .build()
+        show(ScanState.Ready, insets = insets)
+        val root = composeTestRule.onAllNodes(isRoot()).onFirst().getUnclippedBoundsInRoot()
+        val button = composeTestRule.onNodeWithContentDescription(captureButton).getUnclippedBoundsInRoot()
+        with(composeTestRule.density) {
+            button.right.assertIsEqualTo(root.right - CUTOUT.toDp() - FAB_MARGIN, "right")
+            button.bottom.assertIsEqualTo(root.bottom - NAVIGATION_BAR.toDp() - FAB_MARGIN, "bottom")
+        }
+    }
+
+    private fun assertButton(size: Dp) {
+        show(ScanState.Ready)
+        val root = composeTestRule.onAllNodes(isRoot()).onFirst().getUnclippedBoundsInRoot()
+        val button = composeTestRule.onNodeWithContentDescription(captureButton).getUnclippedBoundsInRoot()
+        button.width.assertIsEqualTo(size, "width")
+        button.height.assertIsEqualTo(size, "height")
+        button.right.assertIsEqualTo(root.right - FAB_MARGIN, "right")
+        button.bottom.assertIsEqualTo(root.bottom - FAB_MARGIN, "bottom")
     }
 
     @Test
@@ -190,20 +250,33 @@ class ScanScreenTest {
     }
 
     @Test
-    fun whileScanning_thereIsNoDialog() {
-        show(ScanState.Scanning)
+    fun whenReady_thereIsNoDialog() {
+        show(ScanState.Ready)
         composeTestRule.onNode(isDialog()).assertDoesNotExist()
     }
 
     @Test
-    fun aFailedModel_isReported() {
-        show(ScanState.Failed)
-        composeTestRule.onNodeWithText(context.getString(R.string.model_failed)).assertIsDisplayed()
+    fun aPictureWithoutARecord_isReportedAndCanBeDismissed() = assertDismissibleMessage(ScanState.NotRecognized, R.string.not_recognized)
+
+    @Test
+    fun aFailedModel_isReportedAndCanBeDismissed() = assertDismissibleMessage(ScanState.Failed, R.string.model_failed)
+
+    private fun assertDismissibleMessage(state: ScanState, message: Int) {
+        show(state)
+        composeTestRule.onNodeWithText(context.getString(message)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(dismiss).performClick()
+        assertEquals(listOf(RESUME), events)
     }
 
     private companion object {
         const val HALF = 0.5f
         const val SHOW = "show"
+        const val CAPTURE = "capture"
+        val MEDIUM_FAB = 80.dp
+        val LARGE_FAB = 96.dp
+        val FAB_MARGIN = 16.dp
+        const val NAVIGATION_BAR = 48
+        const val CUTOUT = 40
         const val PERMISSION = "permission"
         const val SETTINGS = "settings"
         const val DOWNLOAD = "download"

@@ -5,8 +5,8 @@ recognition runs on the device.
 
 <a href='https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.tkuenneth.librarian%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Ftkuenneth%2FLibrarian%22%2C%22author%22%3A%22tkuenneth%22%2C%22name%22%3A%22Librarian%22%7D'><img height="80" alt='Get it on Obtainium' src='artwork/badge_obtainium.png'/></a>
 
-*Scan* shows the camera preview and looks for vinyl records in it. A record that is not in the
-library yet can be saved; *Library* lists the saved ones. The model that reads the covers is Google's
+*Scan* shows the camera preview. A press on the camera button recognizes the vinyl record in view. A
+record that is not in the library yet can be saved; *Library* lists the saved ones. The model that reads the covers is Google's
 Gemma 4, which the app downloads once (2.5 GB, requires a connection without a data limit).
 
 ## Build

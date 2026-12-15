@@ -100,7 +100,9 @@ class FakeRecordRepository @Inject constructor() : RecordRepository {
     override suspend fun contains(record: RecognizedRecord): Boolean = idOf(record) != null
 
     override suspend fun idOf(record: RecognizedRecord): Long? =
-        records.value.firstOrNull { it.record.matches(record) }?.id
+        records.value.firstOrNull { it.record.key() == record.key() }?.id
+
+    private fun RecognizedRecord.key() = Triple(artistKey, albumKey, kind)
 
     val covers = mutableMapOf<RecognizedRecord, Bitmap?>()
 

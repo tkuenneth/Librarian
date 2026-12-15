@@ -25,6 +25,8 @@ import com.google.ai.edge.litertlm.ConversationConfig
 import com.google.ai.edge.litertlm.Engine
 import com.google.ai.edge.litertlm.EngineConfig
 import com.google.ai.edge.litertlm.SamplerConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingConfig
+import com.google.ai.edge.litertlm.SpeculativeDecodingMode
 import com.google.ai.edge.litertlm.ThinkingConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.tkuenneth.librarian.record.RecognizedRecord
@@ -32,6 +34,7 @@ import dev.tkuenneth.librarian.record.RecordKind
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import javax.inject.Inject
+import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -119,6 +122,7 @@ class GemmaRecordRecognizer @Inject constructor(
                     backend = Backend.GPU(),
                     visionBackend = Backend.GPU(),
                     cacheDir = context.cacheDir.path,
+                    speculativeDecodingConfig = SpeculativeDecodingConfig(SpeculativeDecodingMode.ON),
                 )
             ).also { it.initialize() }
         }
@@ -127,7 +131,14 @@ class GemmaRecordRecognizer @Inject constructor(
 
     override suspend fun recognize(frame: Bitmap): Recognition? = withContext(dispatcher) {
         checkNotNull(engine).createConversation(conversationConfig).use { conversation ->
-            val reply = conversation.sendMessage(Contents.of(Content.ImageBytes(frame.toPng()), Content.Text(PROMPT)))
+            val reply = StringBuilder()
+            try {
+                conversation.sendMessageAsync(Contents.of(Content.ImageBytes(frame.toPng()), Content.Text(PROMPT)))
+                    .collect { reply.append(it.toString()) }
+            } catch (cancellation: CancellationException) {
+                conversation.cancelProcess()
+                throw cancellation
+            }
             val answer = reply.toString()
             parseRecord(answer)?.let { record -> Recognition(record, parseCoverBox(answer)?.let(frame::cover)) }
         }

@@ -23,6 +23,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -35,11 +36,8 @@ import dev.tkuenneth.librarian.testsupport.FakeRecordRecognizer
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
 import dev.tkuenneth.librarian.testsupport.FakeScanCamera
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
-import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
-import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,53 +77,55 @@ class ScanRouteTest {
         composeTestRule.waitForIdle()
     }
 
+    private val captureButton = application.getString(R.string.recognize_record)
+
+    private fun capture() {
+        composeTestRule.onNodeWithContentDescription(captureButton).performClick()
+        composeTestRule.waitForIdle()
+    }
+
     private fun see(frame: Bitmap = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)) {
         composeTestRule.runOnIdle { runBlocking { camera.frames.emit(frame) } }
         composeTestRule.waitForIdle()
     }
 
     @Test
-    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
-    fun inATallWindow_theScanAreaIsTheDimmedSquare() {
+    fun theCamera_isShownInTheSizeOfThePreview() {
         showRoute()
         val viewfinder = camera.viewfinders.last()
-        assertTrue(viewfinder.squareScanArea)
         assertTrue(viewfinder.width > 0 && viewfinder.height > 0)
-        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertExists()
     }
 
     @Test
-    @Config(qualifiers = PHONE_ON_ITS_SIDE_WINDOW)
-    fun inALowWindow_theScanAreaIsTheWholePreview() {
+    fun pressingTheButton_buzzesAtOnceAndShowsThatTheModelWorks() {
         showRoute()
-        assertFalse(camera.viewfinders.last().squareScanArea)
-        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
-    }
-
-    @Test
-    fun whileNothingIsRecognized_thereIsNoFeedback() {
-        showRoute()
-        see()
         assertTrue(performed.isEmpty())
+        capture()
+        assertEquals(listOf(HapticFeedbackType.Confirm), performed)
+        assertEquals(0, recognizer.recognitions)
+        composeTestRule.onNodeWithTag(RECOGNIZING_TAG).assertIsDisplayed()
     }
 
     @Test
-    fun aRecognizedRecord_isShownAndConfirmedOnce() {
+    fun theAnswer_isShownWithoutAnotherBuzz() {
         recognizer.recognized = NIGHT_FERRY
         showRoute()
+        capture()
         see()
+        composeTestRule.onNodeWithTag(RECOGNIZING_TAG).assertDoesNotExist()
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
         assertEquals(listOf(HapticFeedbackType.Confirm), performed)
     }
 
     @Test
-    fun savingTheRecord_givesNoSecondFeedback() {
+    fun savingTheRecord_closesTheDialog() {
         recognizer.recognized = NIGHT_FERRY
         showRoute()
+        capture()
         see()
         composeTestRule.onNodeWithText(application.getString(R.string.save)).performClick()
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertDoesNotExist()
-        assertEquals(listOf(HapticFeedbackType.Confirm), performed)
+        assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
     }
 
     @Test
@@ -133,6 +133,7 @@ class ScanRouteTest {
         runBlocking { repository.save(NIGHT_FERRY) }
         recognizer.recognized = NIGHT_FERRY
         showRoute()
+        capture()
         see()
         composeTestRule.onNodeWithText(application.getString(R.string.show_in_library)).performClick()
         composeTestRule.waitForIdle()

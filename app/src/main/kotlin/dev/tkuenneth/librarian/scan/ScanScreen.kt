@@ -34,26 +34,24 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.ContainedLoadingIndicator
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,15 +60,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -83,7 +76,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.window.core.layout.WindowSizeClass
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
@@ -105,15 +97,10 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
     val lifecycleOwner = LocalLifecycleOwner.current
     val rotation = LocalView.current.display.rotation
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
-    val squareScanArea = currentWindowAdaptiveInfoV2().windowSizeClass
-        .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
-    LaunchedEffect(lifecycleOwner, hasCameraPermission, viewfinderSize, rotation, squareScanArea) {
+    LaunchedEffect(lifecycleOwner, hasCameraPermission, viewfinderSize, rotation) {
         if (hasCameraPermission && viewfinderSize != IntSize.Zero) {
             try {
-                viewModel.showCamera(
-                    lifecycleOwner,
-                    Viewfinder(viewfinderSize.width, viewfinderSize.height, rotation, squareScanArea),
-                )
+                viewModel.showCamera(lifecycleOwner, Viewfinder(viewfinderSize.width, viewfinderSize.height, rotation))
             } catch (_: SecurityException) {
                 hasCameraPermission = false
             }
@@ -121,24 +108,16 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
     }
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val haptics = LocalHapticFeedback.current
-    val feedbackPending = (state as? ScanState.Found)?.feedbackPending == true
-    SideEffect(feedbackPending) {
-        if (feedbackPending) {
-            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-            viewModel.feedbackGiven()
-        }
-    }
     ScanScreen(
         hasCameraPermission = hasCameraPermission,
         cameraPermanentlyDenied = cameraPermanentlyDenied,
-        squareScanArea = squareScanArea,
         surfaceRequest = surfaceRequest,
         state = state,
         onRequestCameraPermission = { permissionRequest.launch(Manifest.permission.CAMERA) },
         onOpenSettings = { context.openAppSettings() },
         onViewfinderSize = { viewfinderSize = it },
         onDownloadModel = viewModel::downloadModel,
+        onCapture = viewModel::capture,
         onSave = viewModel::save,
         onResume = viewModel::resume,
         onShowInLibrary = {
@@ -148,23 +127,29 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ScanScreen(
     hasCameraPermission: Boolean,
     cameraPermanentlyDenied: Boolean,
-    squareScanArea: Boolean,
     surfaceRequest: SurfaceRequest?,
     state: ScanState,
     onRequestCameraPermission: () -> Unit,
     onOpenSettings: () -> Unit,
     onViewfinderSize: (IntSize) -> Unit,
     onDownloadModel: () -> Unit,
+    onCapture: () -> Unit,
     onSave: () -> Unit,
     onResume: () -> Unit,
     onShowInLibrary: () -> Unit,
 ) {
     val margin = screenMargin()
-    Surface(modifier = Modifier.fillMaxSize()) {
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        floatingActionButton = {
+            CaptureButton(visible = hasCameraPermission && state == ScanState.Ready, onCapture = onCapture)
+        },
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -174,32 +159,19 @@ fun ScanScreen(
                 surfaceRequest?.let { request ->
                     CameraXViewfinder(surfaceRequest = request, modifier = Modifier.fillMaxSize())
                 }
-                if (squareScanArea) {
-                    val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)
-                    Spacer(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .testTag(SCAN_AREA_SCRIM_TAG)
-                            .drawBehind {
-                                val side = size.minDimension
-                                val band = Size((size.width - side) / 2, (size.height - side) / 2)
-                                if (band.height > 0) {
-                                    drawRect(scrim, size = Size(size.width, band.height))
-                                    drawRect(scrim, Offset(0f, band.height + side), Size(size.width, band.height))
-                                } else {
-                                    drawRect(scrim, size = Size(band.width, size.height))
-                                    drawRect(scrim, Offset(band.width + side, 0f), Size(band.width, size.height))
-                                }
-                            }
-                    )
-                }
                 val overlayModifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .safeDrawingPadding()
+                    .padding(innerPadding)
                     .padding(margin)
                     .fillMaxWidth()
                 when (state) {
-                    ScanState.Scanning -> Unit
+                    ScanState.Ready -> Unit
+                    ScanState.Recognizing -> ContainedLoadingIndicator(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .testTag(RECOGNIZING_TAG)
+                    )
+                    ScanState.NotRecognized -> MessageDialog(stringResource(R.string.not_recognized), onResume)
                     ScanState.ModelMissing -> ModelMissingCard(onDownloadModel, overlayModifier)
                     is ScanState.ModelDownloading ->
                         ProgressCard(stringResource(R.string.model_downloading), state.fraction, overlayModifier)
@@ -219,7 +191,7 @@ fun ScanScreen(
                         onConfirm = onSave,
                         onDismiss = onResume,
                     )
-                    ScanState.Failed -> MessageCard(stringResource(R.string.model_failed), overlayModifier)
+                    ScanState.Failed -> MessageDialog(stringResource(R.string.model_failed), onResume)
                 }
             } else {
                 CameraPermissionRequest(
@@ -228,7 +200,7 @@ fun ScanScreen(
                     onOpenSettings = onOpenSettings,
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .safeDrawingPadding()
+                        .padding(innerPadding)
                         .padding(margin),
                 )
             }
@@ -302,6 +274,17 @@ private fun MessageCard(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun MessageDialog(message: String, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) }
+        },
+        text = { Text(message) },
+    )
+}
+
+@Composable
 private fun RecordDialog(
     record: RecognizedRecord,
     cover: Bitmap?,
@@ -354,5 +337,4 @@ private fun Context.openAppSettings() {
 }
 
 private const val PACKAGE_SCHEME = "package"
-private const val SCRIM_ALPHA = 0.32f
-internal const val SCAN_AREA_SCRIM_TAG = "scanAreaScrim"
+internal const val RECOGNIZING_TAG = "recognizing"

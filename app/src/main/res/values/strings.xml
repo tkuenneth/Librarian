@@ -17,6 +17,8 @@
     <string name="model_starting">Starting the model. This can take a while.</string>
     <string name="model_start_failed">The model could not be started</string>
     <string name="model_failed">The model could not read the camera picture</string>
+    <string name="recognize_record">Recognize record</string>
+    <string name="not_recognized">No record recognized</string>
     <string name="show_in_library">Show in library</string>
     <string name="save">Save</string>
     <string name="dismiss">Dismiss</string>
