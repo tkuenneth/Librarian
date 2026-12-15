@@ -49,11 +49,11 @@ class ScanViewModelTest {
 
     private val camera = FakeScanCamera()
     private val modelStore = FakeModelStore()
-    private val recognizer = FakeRecordRecognizer()
+    private val frame = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)
+    private val recognizer = FakeRecordRecognizer().apply { cover = frame }
     private val repository = FakeRecordRepository()
     private val selection = LibrarySelection()
     private val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
-    private val frame = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)
 
     private fun TestScope.observe() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
@@ -153,14 +153,14 @@ class ScanViewModelTest {
         assertEquals(ScanState.NotRecognized, viewModel.state.value)
         viewModel.resume()
         recognize(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
     @Test
     fun aRecordThatIsNotStored_isOffered() = runTest {
         observeWithModel()
         recognize(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
     @Test
@@ -169,7 +169,7 @@ class ScanViewModelTest {
         observeWithModel()
         val shouted = NIGHT_FERRY.copy(artist = " ${NIGHT_FERRY.artist.uppercase()} ", album = NIGHT_FERRY.album.lowercase())
         recognize(shouted)
-        assertEquals(ScanState.Stored(shouted), viewModel.state.value)
+        assertEquals(ScanState.Stored(shouted, frame), viewModel.state.value)
     }
 
     @Test
@@ -178,7 +178,7 @@ class ScanViewModelTest {
         observeWithModel()
         val single = NIGHT_FERRY.copy(kind = GLASS_HARBOUR.kind)
         recognize(single)
-        assertEquals(ScanState.New(single), viewModel.state.value)
+        assertEquals(ScanState.New(single, frame), viewModel.state.value)
     }
 
     @Test
@@ -198,7 +198,7 @@ class ScanViewModelTest {
         assertTrue(repository.records.value.isEmpty())
         assertEquals(ScanState.Ready, viewModel.state.value)
         recognize(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
     @Test
@@ -219,26 +219,15 @@ class ScanViewModelTest {
         recognize(NIGHT_FERRY)
         viewModel.showInLibrary()
         assertTrue(selection.selectedIds.value.isEmpty())
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
     @Test
-    fun aRecognizedCover_isShownAndSavedWithTheRecord() = runTest {
-        recognizer.cover = frame
+    fun aRecognizedCover_isSavedWithTheRecord() = runTest {
         observeWithModel()
         recognize(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY, cover = frame), viewModel.state.value)
         viewModel.save()
         assertSame(frame, repository.covers[NIGHT_FERRY])
-    }
-
-    @Test
-    fun aStoredRecord_isShownWithTheCoverJustSeen() = runTest {
-        repository.save(NIGHT_FERRY)
-        recognizer.cover = frame
-        observeWithModel()
-        recognize(NIGHT_FERRY)
-        assertEquals(ScanState.Stored(NIGHT_FERRY, cover = frame), viewModel.state.value)
     }
 
     @Test
@@ -250,7 +239,7 @@ class ScanViewModelTest {
         recognizer.failure = null
         viewModel.resume()
         recognize(NIGHT_FERRY)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
     private companion object {

@@ -22,10 +22,14 @@ file carries everything a session needs. It is the only place for working rules 
   library*, which switches to the Library, selects the record and scrolls to it. Every button closes
   the dialog. A picture without a record, or a model error, is reported in a dialog too. Thomas
   rejected three hand-built card layouts before this: use the standard component.
-- The model also reports where the cover is (`box_2d`, `[y1, x1, y2, x2]` on a 1000x1000 grid, the
-  format Google's Gemma image guide documents). The app crops the frame to it, shows the cover in the
-  dialog, and *Save* stores it as a JPEG file in the app's storage with the record. An answer without
-  a usable box is still a record, without a picture.
+- The model is asked twice (`recognition` in `RecordRecognizer.kt`). First, on the whole picture, for
+  the cover's `box_2d` (`[y1, x1, y2, x2]` on a 1000x1000 grid), with the wording of Google's LiteRT
+  sample for Gemma 4, which lets the model answer with an empty list. The app crops the picture to the
+  box and asks on the crop alone which record it is. Without a box, or without artist and title, the
+  dialog says "No record recognized", so every recognized record has a cover. *Save* stores the cover
+  as a JPEG file in the app's storage with the record.
+- The cover is cropped, not straightened: Gemma 4 E2B places upright boxes well, but not the corners of
+  a slanted sleeve (tried with several wordings on the Pixel). Thomas turned OpenCV down.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
 - **Library** lists the saved records, newest first, each with its cover (shown with Coil). A long
   press selects a record; while anything is selected a tap toggles. Leaving the Library clears the
@@ -53,7 +57,7 @@ file carries everything a session needs. It is the only place for working rules 
   after a press on the FAB. `CameraXScanCameraTest` proves this with the emulator's camera,
   because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
-  thread, a fresh conversation per picture, the answer collected from `sendMessageAsync` (the guide's
+  thread, a fresh conversation per question, the answer collected from `sendMessageAsync` (the guide's
   route for coroutines) and parsed from JSON by `parseRecord`. Multi-Token Prediction is on, as the
   LiteRT-LM guide recommends for every GPU task.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).

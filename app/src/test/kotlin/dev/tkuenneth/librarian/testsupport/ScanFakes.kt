@@ -52,7 +52,7 @@ class FakeScanCamera @Inject constructor() : ScanCamera {
 class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
     override val ready = MutableStateFlow(false)
     var recognized: RecognizedRecord? = null
-    var cover: Bitmap? = null
+    var cover: Bitmap = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     var failure: Exception? = null
     var loadFailure: Exception? = null
     val loadGate = MutableStateFlow(true)

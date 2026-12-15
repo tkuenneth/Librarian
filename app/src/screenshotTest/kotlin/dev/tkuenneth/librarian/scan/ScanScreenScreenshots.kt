@@ -86,22 +86,12 @@ fun ModelStarting() = Scan(ScanState.ModelStarting)
 @PreviewTest
 @Phone
 @Composable
-fun NewRecord() = Scan(ScanState.New(record))
+fun NewRecord() = Scan(ScanState.New(record, cover()))
 
 @PreviewTest
 @Phone
 @Composable
-fun StoredRecord() = Scan(ScanState.Stored(record))
-
-@PreviewTest
-@Phone
-@Composable
-fun NewRecordWithCover() = Scan(ScanState.New(record, cover = cover()))
-
-@PreviewTest
-@Phone
-@Composable
-fun StoredRecordWithCover() = Scan(ScanState.Stored(record, cover = cover()))
+fun StoredRecord() = Scan(ScanState.Stored(record, cover()))
 
 private fun cover() = Bitmap.createBitmap(COVER_SIDE, COVER_SIDE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.DKGRAY) }
 
@@ -110,4 +100,4 @@ private const val COVER_SIDE = 64
 @PreviewTest
 @Preview(widthDp = COMPACT_WIDTH, heightDp = MEDIUM_HEIGHT, fontScale = LARGE_FONT)
 @Composable
-fun NewRecordWithLargeFont() = Scan(ScanState.New(record))
+fun NewRecordWithLargeFont() = Scan(ScanState.New(record, cover()))

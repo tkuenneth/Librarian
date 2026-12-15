@@ -40,7 +40,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -51,17 +50,15 @@ interface RecordRecognizer {
     fun close()
 }
 
-data class Recognition(val record: RecognizedRecord, val cover: Bitmap?)
+data class Recognition(val record: RecognizedRecord, val cover: Bitmap)
 
 internal data class CoverBox(val top: Float, val left: Float, val bottom: Float, val right: Float)
 
 @Serializable
 private data class Answer(
-    val record: Boolean = false,
     val artist: String = "",
     val album: String = "",
     val kind: String = "",
-    @SerialName("box_2d") val box: List<Float> = emptyList(),
 )
 
 private val answerJson = Json {
@@ -81,9 +78,8 @@ private fun decodeAnswer(answer: String): Answer? {
 }
 
 internal fun parseCoverBox(answer: String): CoverBox? {
-    val box = decodeAnswer(answer)?.box ?: return null
-    if (box.size != BOX_VALUES) return null
-    val (top, left, bottom, right) = box.map { (it / BOX_GRID).coerceIn(0f, 1f) }
+    val values = BOX.find(answer)?.destructured?.toList() ?: return null
+    val (top, left, bottom, right) = values.map { (it.toFloat() / BOX_GRID).coerceIn(0f, 1f) }
     return if (bottom > top && right > left) CoverBox(top, left, bottom, right) else null
 }
 
@@ -99,9 +95,14 @@ internal fun parseRecord(answer: String): RecognizedRecord? {
     val parsed = decodeAnswer(answer) ?: return null
     val artist = parsed.artist.trim()
     val album = parsed.album.trim()
-    if (!parsed.record || artist.isEmpty() || album.isEmpty()) return null
+    if (artist.isEmpty() || album.isEmpty()) return null
     val kind = if (parsed.kind.trim().equals(KIND_SINGLE, ignoreCase = true)) RecordKind.Single else RecordKind.Lp
     return RecognizedRecord(artist, album, kind)
+}
+
+internal suspend fun recognition(frame: Bitmap, ask: suspend (Bitmap, String) -> String): Recognition? {
+    val cover = parseCoverBox(ask(frame, BOX_PROMPT))?.let(frame::cover) ?: return null
+    return parseRecord(ask(cover, RECORD_PROMPT))?.let { Recognition(it, cover) }
 }
 
 class GemmaRecordRecognizer @Inject constructor(
@@ -130,19 +131,21 @@ class GemmaRecordRecognizer @Inject constructor(
     }
 
     override suspend fun recognize(frame: Bitmap): Recognition? = withContext(dispatcher) {
+        recognition(frame, ::ask)
+    }
+
+    private suspend fun ask(picture: Bitmap, question: String): String =
         checkNotNull(engine).createConversation(conversationConfig).use { conversation ->
             val reply = StringBuilder()
             try {
-                conversation.sendMessageAsync(Contents.of(Content.ImageBytes(frame.toPng()), Content.Text(PROMPT)))
+                conversation.sendMessageAsync(Contents.of(Content.ImageBytes(picture.toPng()), Content.Text(question)))
                     .collect { reply.append(it.toString()) }
             } catch (cancellation: CancellationException) {
                 conversation.cancelProcess()
                 throw cancellation
             }
-            val answer = reply.toString()
-            parseRecord(answer)?.let { record -> Recognition(record, parseCoverBox(answer)?.let(frame::cover)) }
+            reply.toString()
         }
-    }
 
     override fun close() {
         executor.execute {
@@ -165,13 +168,14 @@ internal fun Bitmap.toPng(): ByteArray =
     ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }.toByteArray()
 
 private const val KIND_SINGLE = "Single"
-private const val BOX_VALUES = 4
 private const val BOX_GRID = 1000f
 private const val PNG_QUALITY = 100
-private const val PROMPT =
-    "Look at the photo. If it shows the cover or the label of a vinyl record, read the artist and the " +
-        "album or single title from it. Answer with one JSON object and nothing else. For a record: " +
-        "{\"record\": true, \"artist\": \"...\", \"album\": \"...\", \"kind\": \"LP\" or \"Single\", " +
-        "\"box_2d\": [y1, x1, y2, x2]}. box_2d is the bounding box of the record's cover or label, with " +
-        "coordinates normalized to a 1000x1000 grid. " +
-        "If there is no vinyl record, or you cannot read both artist and title: {\"record\": false}."
+private const val NUMBER = """\s*(-?\d+(?:\.\d+)?)\s*"""
+private val BOX = Regex(""""box_2d"\s*:\s*\[$NUMBER,$NUMBER,$NUMBER,$NUMBER]""")
+internal const val BOX_PROMPT =
+    "Detect a vinyl record cover. Output a json list where each entry contains the 2D bounding box in \"box_2d\" " +
+        "and a text label in \"label\". Only include objects that really are a vinyl record cover; " +
+        "if there is no vinyl record cover in the image, output an empty list: []."
+internal const val RECORD_PROMPT =
+    "What vinyl record is in this image? Answer with one JSON object and nothing else: " +
+        "{\"artist\": \"...\", \"album\": \"...\", \"kind\": \"LP\" or \"Single\"}. If you cannot tell, answer {}."

@@ -287,7 +287,7 @@ private fun MessageDialog(message: String, onDismiss: () -> Unit) {
 @Composable
 private fun RecordDialog(
     record: RecognizedRecord,
-    cover: Bitmap?,
+    cover: Bitmap,
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -308,16 +308,14 @@ private fun RecordDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                if (cover != null) {
-                    Image(
-                        bitmap = cover.asImageBitmap(),
-                        contentDescription = null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.medium),
-                        contentScale = ContentScale.FillWidth,
-                    )
-                }
+                Image(
+                    bitmap = cover.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(MaterialTheme.shapes.medium),
+                    contentScale = ContentScale.FillWidth,
+                )
                 Text(text = record.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
                 Text(text = record.album, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }

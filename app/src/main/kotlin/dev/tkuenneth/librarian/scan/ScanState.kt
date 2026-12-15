@@ -27,7 +27,7 @@ sealed interface ScanState {
     data class ModelDownloading(val fraction: Float?) : ScanState
     data object ModelStarting : ScanState
     data object ModelStartFailed : ScanState
-    data class Stored(val record: RecognizedRecord, val cover: Bitmap? = null) : ScanState
-    data class New(val record: RecognizedRecord, val cover: Bitmap? = null) : ScanState
+    data class Stored(val record: RecognizedRecord, val cover: Bitmap) : ScanState
+    data class New(val record: RecognizedRecord, val cover: Bitmap) : ScanState
     data object Failed : ScanState
 }

@@ -17,6 +17,7 @@
 package dev.tkuenneth.librarian.scan
 
 import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
@@ -64,6 +65,7 @@ class ScanScreenTest {
     private val dismiss = context.getString(R.string.dismiss)
     private val captureButton = context.getString(R.string.recognize_record)
     private val showInLibrary = context.getString(R.string.show_in_library)
+    private val cover = Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888)
     private val events = mutableListOf<String>()
 
     private fun show(
@@ -100,7 +102,7 @@ class ScanScreenTest {
 
     @Test
     fun withoutThePermission_theScreenExplainsAndAsksForIt() {
-        show(ScanState.New(NIGHT_FERRY), hasCameraPermission = false)
+        show(ScanState.New(NIGHT_FERRY, cover), hasCameraPermission = false)
         composeTestRule.onNodeWithText(context.getString(R.string.camera_permission_rationale)).assertIsDisplayed()
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertDoesNotExist()
         composeTestRule.onNodeWithText(allowCamera).performClick()
@@ -213,7 +215,7 @@ class ScanScreenTest {
 
     @Test
     fun aNewRecord_canBeSaved() {
-        show(ScanState.New(NIGHT_FERRY))
+        show(ScanState.New(NIGHT_FERRY, cover))
         assertRecordShown()
         composeTestRule.onNodeWithText(showInLibrary).assertDoesNotExist()
         composeTestRule.onNodeWithText(save).performClick()
@@ -222,14 +224,14 @@ class ScanScreenTest {
 
     @Test
     fun aNewRecord_canBeDismissed() {
-        show(ScanState.New(NIGHT_FERRY))
+        show(ScanState.New(NIGHT_FERRY, cover))
         composeTestRule.onNodeWithText(dismiss).performClick()
         assertEquals(listOf(RESUME), events)
     }
 
     @Test
     fun aStoredRecord_canBeShownInTheLibraryButNotSaved() {
-        show(ScanState.Stored(NIGHT_FERRY))
+        show(ScanState.Stored(NIGHT_FERRY, cover))
         assertRecordShown()
         composeTestRule.onNodeWithText(save).assertDoesNotExist()
         composeTestRule.onNodeWithText(showInLibrary).performClick()
@@ -238,14 +240,14 @@ class ScanScreenTest {
 
     @Test
     fun aStoredRecord_canBeDismissed() {
-        show(ScanState.Stored(NIGHT_FERRY))
+        show(ScanState.Stored(NIGHT_FERRY, cover))
         composeTestRule.onNodeWithText(dismiss).performClick()
         assertEquals(listOf(RESUME), events)
     }
 
     @Test
     fun aRecord_isShownInADialog() {
-        show(ScanState.New(NIGHT_FERRY))
+        show(ScanState.New(NIGHT_FERRY, cover))
         composeTestRule.onNode(isDialog()).assertIsDisplayed()
     }
 
