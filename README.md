@@ -19,7 +19,7 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 
 ## Release
 
-- `git tag 0.0.2 && git push origin 0.0.2` (GitHub builds, signs and publishes the APK of that tag)
+- `git tag 0.0.3 && git push origin 0.0.3` (GitHub builds, signs and publishes the APK of that tag)
 
 ## License
 
