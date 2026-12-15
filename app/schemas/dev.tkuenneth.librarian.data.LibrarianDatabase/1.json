@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "82e6e1fdb0c677bcabe122e458273afe",
+    "identityHash": "99705a822bed576a7109131844305c0e",
     "entities": [
       {
         "tableName": "records",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT NOT NULL, `kind` TEXT NOT NULL, `artist_key` TEXT NOT NULL, `album_key` TEXT NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `artist` TEXT NOT NULL, `album` TEXT NOT NULL, `kind` TEXT NOT NULL, `artist_key` TEXT NOT NULL, `album_key` TEXT NOT NULL, `cover` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -43,6 +43,11 @@
             "columnName": "album_key",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "cover",
+            "columnName": "cover",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -68,7 +73,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '82e6e1fdb0c677bcabe122e458273afe')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '99705a822bed576a7109131844305c0e')"
     ]
   }
 }

@@ -35,5 +35,5 @@ interface RecordDao {
     suspend fun exists(artistKey: String, albumKey: String, kind: RecordKind): Boolean
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insert(record: RecordEntity)
+    suspend fun insert(record: RecordEntity): Long
 }

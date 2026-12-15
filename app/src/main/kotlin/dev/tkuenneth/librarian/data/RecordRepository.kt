@@ -16,6 +16,7 @@
 
 package dev.tkuenneth.librarian.data
 
+import android.graphics.Bitmap
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.record.StoredRecord
 import javax.inject.Inject
@@ -25,25 +26,37 @@ import kotlinx.coroutines.flow.map
 interface RecordRepository {
     val records: Flow<List<StoredRecord>>
     suspend fun contains(record: RecognizedRecord): Boolean
-    suspend fun save(record: RecognizedRecord)
+    suspend fun save(record: RecognizedRecord, cover: Bitmap? = null)
 }
 
-class RoomRecordRepository @Inject constructor(private val dao: RecordDao) : RecordRepository {
+class RoomRecordRepository @Inject constructor(
+    private val dao: RecordDao,
+    private val covers: CoverStore,
+) : RecordRepository {
 
     override val records: Flow<List<StoredRecord>> = dao.observeAll().map { entities ->
-        entities.map { StoredRecord(it.id, RecognizedRecord(it.artist, it.album, it.kind)) }
+        entities.map { StoredRecord(it.id, RecognizedRecord(it.artist, it.album, it.kind), it.cover?.let(covers::file)) }
     }
 
     override suspend fun contains(record: RecognizedRecord): Boolean =
         dao.exists(record.artistKey, record.albumKey, record.kind)
 
-    override suspend fun save(record: RecognizedRecord) = dao.insert(
-        RecordEntity(
-            artist = record.artist.trim(),
-            album = record.album.trim(),
-            kind = record.kind,
-            artistKey = record.artistKey,
-            albumKey = record.albumKey,
+    override suspend fun save(record: RecognizedRecord, cover: Bitmap?) {
+        val coverName = cover?.let { covers.save(it) }
+        val id = dao.insert(
+            RecordEntity(
+                artist = record.artist.trim(),
+                album = record.album.trim(),
+                kind = record.kind,
+                artistKey = record.artistKey,
+                albumKey = record.albumKey,
+                cover = coverName,
+            )
         )
-    )
+        if (id == NOT_INSERTED && coverName != null) covers.delete(coverName)
+    }
+
+    private companion object {
+        const val NOT_INSERTED = -1L
+    }
 }

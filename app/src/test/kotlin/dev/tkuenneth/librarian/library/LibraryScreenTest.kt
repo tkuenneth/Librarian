@@ -17,8 +17,10 @@
 package dev.tkuenneth.librarian.library
 
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
@@ -30,6 +32,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 class LibraryScreenTest {
@@ -57,5 +60,19 @@ class LibraryScreenTest {
             composeTestRule.onNodeWithText(context.getString(record.kind.label)).assertIsDisplayed()
         }
         composeTestRule.onNodeWithText(empty).assertDoesNotExist()
+    }
+
+    @Test
+    fun aRecordWithACover_showsItAndOneWithoutShowsNone() {
+        composeTestRule.setContent {
+            LibrarianTheme {
+                LibraryScreen(listOf(StoredRecord(2, GLASS_HARBOUR, File(context.filesDir, COVER)), StoredRecord(1, NIGHT_FERRY)))
+            }
+        }
+        composeTestRule.onAllNodesWithTag(LIBRARY_COVER_TAG, useUnmergedTree = true).assertCountEquals(1)
+    }
+
+    private companion object {
+        const val COVER = "cover.jpg"
     }
 }

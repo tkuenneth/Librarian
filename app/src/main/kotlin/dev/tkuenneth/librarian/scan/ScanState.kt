@@ -16,6 +16,7 @@
 
 package dev.tkuenneth.librarian.scan
 
+import android.graphics.Bitmap
 import dev.tkuenneth.librarian.record.RecognizedRecord
 
 sealed interface ScanState {
@@ -27,9 +28,19 @@ sealed interface ScanState {
     sealed interface Found : ScanState {
         val record: RecognizedRecord
         val feedbackPending: Boolean
+        val cover: Bitmap?
     }
 
-    data class Stored(override val record: RecognizedRecord, override val feedbackPending: Boolean = false) : Found
-    data class New(override val record: RecognizedRecord, override val feedbackPending: Boolean = false) : Found
+    data class Stored(
+        override val record: RecognizedRecord,
+        override val feedbackPending: Boolean = false,
+        override val cover: Bitmap? = null,
+    ) : Found
+
+    data class New(
+        override val record: RecognizedRecord,
+        override val feedbackPending: Boolean = false,
+        override val cover: Bitmap? = null,
+    ) : Found
     data object Failed : ScanState
 }

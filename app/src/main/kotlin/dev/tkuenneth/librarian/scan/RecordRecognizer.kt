@@ -37,15 +37,20 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 interface RecordRecognizer {
     val ready: StateFlow<Boolean>
     suspend fun load(modelPath: String)
-    suspend fun recognize(frame: Bitmap): RecognizedRecord?
+    suspend fun recognize(frame: Bitmap): Recognition?
     fun close()
 }
+
+data class Recognition(val record: RecognizedRecord, val cover: Bitmap?)
+
+internal data class CoverBox(val top: Float, val left: Float, val bottom: Float, val right: Float)
 
 @Serializable
 private data class Answer(
@@ -53,6 +58,7 @@ private data class Answer(
     val artist: String = "",
     val album: String = "",
     val kind: String = "",
+    @SerialName("box_2d") val box: List<Float> = emptyList(),
 )
 
 private val answerJson = Json {
@@ -60,15 +66,34 @@ private val answerJson = Json {
     isLenient = true
 }
 
-internal fun parseRecord(answer: String): RecognizedRecord? {
+private fun decodeAnswer(answer: String): Answer? {
     val start = answer.indexOf('{')
     val end = answer.lastIndexOf('}')
     if (start < 0 || end < start) return null
-    val parsed = try {
+    return try {
         answerJson.decodeFromString<Answer>(answer.substring(start, end + 1))
     } catch (_: IllegalArgumentException) {
-        return null
+        null
     }
+}
+
+internal fun parseCoverBox(answer: String): CoverBox? {
+    val box = decodeAnswer(answer)?.box ?: return null
+    if (box.size != BOX_VALUES) return null
+    val (top, left, bottom, right) = box.map { (it / BOX_GRID).coerceIn(0f, 1f) }
+    return if (bottom > top && right > left) CoverBox(top, left, bottom, right) else null
+}
+
+internal fun Bitmap.cover(box: CoverBox): Bitmap? {
+    val left = (box.left * width).toInt()
+    val top = (box.top * height).toInt()
+    val coverWidth = (box.right * width).toInt() - left
+    val coverHeight = (box.bottom * height).toInt() - top
+    return if (coverWidth > 0 && coverHeight > 0) Bitmap.createBitmap(this, left, top, coverWidth, coverHeight) else null
+}
+
+internal fun parseRecord(answer: String): RecognizedRecord? {
+    val parsed = decodeAnswer(answer) ?: return null
     val artist = parsed.artist.trim()
     val album = parsed.album.trim()
     if (!parsed.record || artist.isEmpty() || album.isEmpty()) return null
@@ -100,10 +125,11 @@ class GemmaRecordRecognizer @Inject constructor(
         _ready.value = true
     }
 
-    override suspend fun recognize(frame: Bitmap): RecognizedRecord? = withContext(dispatcher) {
+    override suspend fun recognize(frame: Bitmap): Recognition? = withContext(dispatcher) {
         checkNotNull(engine).createConversation(conversationConfig).use { conversation ->
             val reply = conversation.sendMessage(Contents.of(Content.ImageBytes(frame.toPng()), Content.Text(PROMPT)))
-            parseRecord(reply.toString())
+            val answer = reply.toString()
+            parseRecord(answer)?.let { record -> Recognition(record, parseCoverBox(answer)?.let(frame::cover)) }
         }
     }
 
@@ -128,9 +154,13 @@ internal fun Bitmap.toPng(): ByteArray =
     ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }.toByteArray()
 
 private const val KIND_SINGLE = "Single"
+private const val BOX_VALUES = 4
+private const val BOX_GRID = 1000f
 private const val PNG_QUALITY = 100
 private const val PROMPT =
     "Look at the photo. If it shows the cover or the label of a vinyl record, read the artist and the " +
         "album or single title from it. Answer with one JSON object and nothing else. For a record: " +
-        "{\"record\": true, \"artist\": \"...\", \"album\": \"...\", \"kind\": \"LP\" or \"Single\"}. " +
+        "{\"record\": true, \"artist\": \"...\", \"album\": \"...\", \"kind\": \"LP\" or \"Single\", " +
+        "\"box_2d\": [y1, x1, y2, x2]}. box_2d is the bounding box of the record's cover or label, with " +
+        "coordinates normalized to a 1000x1000 grid. " +
         "If there is no vinyl record, or you cannot read both artist and title: {\"record\": false}."

@@ -24,6 +24,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import dev.tkuenneth.librarian.data.CoverStore
 import dev.tkuenneth.librarian.data.LibrarianDatabase
 import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.data.RoomRecordRepository
@@ -44,7 +45,8 @@ object DataModule {
 
     @Provides
     @Singleton
-    fun recordRepository(database: LibrarianDatabase): RecordRepository = RoomRecordRepository(database.recordDao())
+    fun recordRepository(database: LibrarianDatabase, covers: CoverStore): RecordRepository =
+        RoomRecordRepository(database.recordDao(), covers)
 
     @Provides
     @Singleton

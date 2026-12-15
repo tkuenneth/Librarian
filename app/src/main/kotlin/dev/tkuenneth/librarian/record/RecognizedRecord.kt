@@ -18,6 +18,7 @@ package dev.tkuenneth.librarian.record
 
 import androidx.annotation.StringRes
 import dev.tkuenneth.librarian.R
+import java.io.File
 
 data class RecognizedRecord(val artist: String, val album: String, val kind: RecordKind) {
 
@@ -34,6 +35,6 @@ enum class RecordKind(@param:StringRes val label: Int) {
     Single(R.string.record_kind_single),
 }
 
-data class StoredRecord(val id: Long, val record: RecognizedRecord)
+data class StoredRecord(val id: Long, val record: RecognizedRecord, val cover: File? = null)
 
 private fun String.matchKey(): String = trim().lowercase()

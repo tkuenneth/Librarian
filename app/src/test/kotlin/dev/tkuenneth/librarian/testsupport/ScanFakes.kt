@@ -24,6 +24,7 @@ import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.scan.ModelState
 import dev.tkuenneth.librarian.scan.ModelStore
+import dev.tkuenneth.librarian.scan.Recognition
 import dev.tkuenneth.librarian.scan.RecordRecognizer
 import dev.tkuenneth.librarian.scan.ScanCamera
 import dev.tkuenneth.librarian.scan.Viewfinder
@@ -51,6 +52,7 @@ class FakeScanCamera @Inject constructor() : ScanCamera {
 class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
     override val ready = MutableStateFlow(false)
     var recognized: RecognizedRecord? = null
+    var cover: Bitmap? = null
     var failure: Exception? = null
     var loadFailure: Exception? = null
     val loadGate = MutableStateFlow(true)
@@ -65,10 +67,10 @@ class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
         ready.value = true
     }
 
-    override suspend fun recognize(frame: Bitmap): RecognizedRecord? {
+    override suspend fun recognize(frame: Bitmap): Recognition? {
         recognitions++
         failure?.let { throw it }
-        return recognized
+        return recognized?.let { Recognition(it, cover) }
     }
 
     override fun close() {
@@ -97,7 +99,12 @@ class FakeRecordRepository @Inject constructor() : RecordRepository {
 
     override suspend fun contains(record: RecognizedRecord): Boolean = records.value.any { it.record.matches(record) }
 
-    override suspend fun save(record: RecognizedRecord) {
-        if (!contains(record)) records.update { listOf(StoredRecord(it.size + 1L, record)) + it }
+    val covers = mutableMapOf<RecognizedRecord, Bitmap?>()
+
+    override suspend fun save(record: RecognizedRecord, cover: Bitmap?) {
+        if (!contains(record)) {
+            covers[record] = cover
+            records.update { listOf(StoredRecord(it.size + 1L, record)) + it }
+        }
     }
 }

@@ -23,8 +23,12 @@ file carries everything a session needs. It is the only place for working rules 
   red x with *Save* and *Dismiss*. While either shows, no frame goes to the model; the preview keeps
   running. A record that was dismissed or continued is ignored until something else or nothing is in
   view.
+- The model also reports where the cover is (`box_2d`, `[y1, x1, y2, x2]` on a 1000x1000 grid, the
+  format Google's Gemma image guide documents). The app crops the frame to it, shows the cover on the
+  cards, and *Save* stores it as a JPEG file in the app's storage with the record. An answer without
+  a usable box is still a record, without a picture.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
-- **Library** lists the saved records, newest first.
+- **Library** lists the saved records, newest first, each with its cover (shown with Coil).
 - The focus is vinyl; CDs come later.
 - The model is **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.48 GB, Apache 2.0) run with **LiteRT-LM**
   on the GPU. The app downloads it once from Google's `litert-community` page on Hugging Face with
@@ -50,7 +54,9 @@ file carries everything a session needs. It is the only place for working rules 
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
   thread, a fresh conversation per frame, and the answer parsed from JSON by `parseRecord`.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
-- **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`.
+- **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`. No release
+  has shipped a database yet, so the schema stays at version 1 and is changed in place; a migration
+  is written only once a release contains the previous schema.
   `RecordRepository` is the seam; the Room implementation is tested on an emulator
   (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
 - `ScanViewModel.state` is one flow of `ScanState`, derived from the model file's state, the
@@ -63,6 +69,8 @@ file carries everything a session needs. It is the only place for working rules 
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
+- Every destination's root is a `Surface` that fills the screen. Navigation 3 shows both destinations
+  during a transition, so a destination without its own surface is see-through for that time.
 - The debug build installs beside a release build (`.debug` suffix, "Librarian (Debug)").
 
 ## Commands

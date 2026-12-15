@@ -74,8 +74,8 @@ class ScanViewModel @Inject constructor(
     fun save() {
         val new = session.value.overlay as? ScanState.New ?: return
         viewModelScope.launch {
-            records.save(new.record)
-            session.update { it.copy(overlay = ScanState.Stored(new.record)) }
+            records.save(new.record, new.cover)
+            session.update { it.copy(overlay = ScanState.Stored(new.record, cover = new.cover)) }
         }
     }
 
@@ -104,13 +104,17 @@ class ScanViewModel @Inject constructor(
     private fun scan(ignored: RecognizedRecord?): Flow<ScanState> = flow<ScanState> {
         emit(ScanState.Scanning)
         camera.frames.collect { frame ->
-            val record = recognizer.recognize(frame)
+            val recognition = recognizer.recognize(frame)
+            val record = recognition?.record
             when {
                 record == null -> if (ignored != null) session.update { it.copy(ignored = null) }
                 ignored?.matches(record) == true -> Unit
-                records.contains(record) ->
-                    session.update { it.copy(overlay = ScanState.Stored(record, feedbackPending = true)) }
-                else -> session.update { it.copy(overlay = ScanState.New(record, feedbackPending = true)) }
+                records.contains(record) -> session.update {
+                    it.copy(overlay = ScanState.Stored(record, feedbackPending = true, cover = recognition.cover))
+                }
+                else -> session.update {
+                    it.copy(overlay = ScanState.New(record, feedbackPending = true, cover = recognition.cover))
+                }
             }
         }
     }.catch { emit(ScanState.Failed) }

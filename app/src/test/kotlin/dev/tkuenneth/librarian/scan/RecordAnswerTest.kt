@@ -75,6 +75,39 @@ class RecordAnswerTest {
         assertNull(parseRecord(""))
     }
 
+    @Test
+    fun aCoverBox_isReadAsSharesOfThePicture() {
+        assertEquals(
+            CoverBox(top = 0.1f, left = 0.2f, bottom = 0.6f, right = 0.9f),
+            parseCoverBox("""{"record": true, "artist": "$ARTIST", "album": "$ALBUM", "box_2d": [100, 200, 600, 900]}"""),
+        )
+    }
+
+    @Test
+    fun aCoverBoxBeyondThePicture_isCutToIt() {
+        assertEquals(
+            CoverBox(top = 0f, left = 0f, bottom = 1f, right = 1f),
+            parseCoverBox("""{"record": true, "box_2d": [-20, 0, 1200, 1000]}"""),
+        )
+    }
+
+    @Test
+    fun anAnswerWithoutAUsableCoverBox_hasNone() {
+        assertNull(parseCoverBox("""{"record": true, "artist": "$ARTIST", "album": "$ALBUM"}"""))
+        assertNull(parseCoverBox("""{"record": true, "box_2d": [100, 200, 600]}"""))
+        assertNull(parseCoverBox("""{"record": true, "box_2d": [600, 200, 100, 900]}"""))
+        assertNull(parseCoverBox("""{"record": true, "box_2d": [100, 900, 600, 200]}"""))
+        assertNull(parseCoverBox("no json"))
+    }
+
+    @Test
+    fun aRecordWithACoverBox_isStillRead() {
+        assertEquals(
+            RecognizedRecord(ARTIST, ALBUM, RecordKind.Lp),
+            parseRecord("""{"record": true, "artist": "$ARTIST", "album": "$ALBUM", "kind": "LP", "box_2d": [1, 2, 3, 4]}"""),
+        )
+    }
+
     private companion object {
         const val ARTIST = "The Paper Lanterns"
         const val ALBUM = "Night Ferry"

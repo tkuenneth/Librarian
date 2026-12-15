@@ -32,6 +32,7 @@ import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -166,6 +167,26 @@ class ScanViewModelTest {
         assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
         assertEquals(ScanState.Stored(NIGHT_FERRY), viewModel.state.value)
         assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aRecognizedCover_isShownAndSavedWithTheRecord() = runTest {
+        recognizer.cover = frame
+        observeWithModel()
+        show(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true, cover = frame), viewModel.state.value)
+        viewModel.save()
+        assertSame(frame, repository.covers[NIGHT_FERRY])
+        assertEquals(ScanState.Stored(NIGHT_FERRY, cover = frame), viewModel.state.value)
+    }
+
+    @Test
+    fun aStoredRecord_isShownWithTheCoverJustSeen() = runTest {
+        repository.save(NIGHT_FERRY)
+        recognizer.cover = frame
+        observeWithModel()
+        show(NIGHT_FERRY)
+        assertEquals(ScanState.Stored(NIGHT_FERRY, feedbackPending = true, cover = frame), viewModel.state.value)
     }
 
     @Test
