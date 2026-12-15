@@ -34,10 +34,10 @@ import dev.tkuenneth.librarian.record.RecordKind
 private val record = RecognizedRecord(artist = "The Paper Lanterns", album = "Night Ferry", kind = RecordKind.Lp)
 
 @Composable
-private fun Scan(state: ScanState) {
+private fun Scan(state: ScanState, hasCameraPermission: Boolean = true) {
     LibrarianTheme {
         ScanScreen(
-            hasCameraPermission = true,
+            hasCameraPermission = hasCameraPermission,
             cameraPermanentlyDenied = false,
             surfaceRequest = null,
             state = state,
@@ -81,7 +81,22 @@ fun ModelMissing() = Scan(ScanState.ModelMissing)
 @PreviewTest
 @Phone
 @Composable
+fun ModelDownloading() = Scan(ScanState.ModelDownloading(HALF))
+
+@PreviewTest
+@Phone
+@Composable
 fun ModelStarting() = Scan(ScanState.ModelStarting)
+
+@PreviewTest
+@Phone
+@Composable
+fun ModelStartFailed() = Scan(ScanState.ModelStartFailed)
+
+@PreviewTest
+@Phone
+@Composable
+fun CameraPermission() = Scan(ScanState.Ready, hasCameraPermission = false)
 
 @PreviewTest
 @Phone
@@ -96,6 +111,7 @@ fun StoredRecord() = Scan(ScanState.Stored(record, cover()))
 private fun cover() = Bitmap.createBitmap(COVER_SIDE, COVER_SIDE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.DKGRAY) }
 
 private const val COVER_SIDE = 64
+private const val HALF = 0.5f
 
 @PreviewTest
 @Preview(widthDp = COMPACT_WIDTH, heightDp = MEDIUM_HEIGHT, fontScale = LARGE_FONT)

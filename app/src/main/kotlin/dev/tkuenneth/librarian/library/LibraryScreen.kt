@@ -123,7 +123,7 @@ fun LibraryScreen(
                                     contentDescription = null,
                                     modifier = Modifier
                                         .size(COVER_SIZE)
-                                    .testTag(LIBRARY_COVER_TAG)
+                                        .testTag(LIBRARY_COVER_TAG)
                                         .clip(MaterialTheme.shapes.small),
                                     contentScale = ContentScale.Crop,
                                 )

@@ -30,12 +30,15 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,8 +48,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -176,7 +180,7 @@ fun ScanScreen(
                     is ScanState.ModelDownloading ->
                         ProgressCard(stringResource(R.string.model_downloading), state.fraction, overlayModifier)
                     ScanState.ModelStarting -> ProgressCard(stringResource(R.string.model_starting), null, overlayModifier)
-                    ScanState.ModelStartFailed -> MessageCard(stringResource(R.string.model_start_failed), overlayModifier)
+                    ScanState.ModelStartFailed -> ModelCard(stringResource(R.string.model_start_failed), overlayModifier)
                     is ScanState.Stored -> RecordDialog(
                         record = state.record,
                         cover = state.cover,
@@ -227,49 +231,59 @@ private fun CameraPermissionRequest(
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Button(
+        MainActionButton(
+            label = stringResource(if (permanentlyDenied) R.string.open_settings else R.string.allow_camera),
             onClick = if (permanentlyDenied) onOpenSettings else onRequestCameraPermission,
-            shapes = ButtonDefaults.shapes(),
-        ) {
-            Text(stringResource(if (permanentlyDenied) R.string.open_settings else R.string.allow_camera))
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun MainActionButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val height = ButtonDefaults.MediumContainerHeight
+    Button(
+        onClick = onClick,
+        shapes = ButtonDefaults.shapesFor(height),
+        modifier = modifier.heightIn(height),
+        contentPadding = ButtonDefaults.contentPaddingFor(height, hasStartIcon = false, hasEndIcon = false),
+    ) {
+        Text(text = label, style = ButtonDefaults.textStyleFor(height))
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ModelCard(message: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
+    Card(modifier = modifier, shape = MaterialTheme.shapes.extraLarge) {
+        Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Text(text = message, style = MaterialTheme.typography.titleLargeEmphasized)
+            content()
         }
     }
 }
 
 @Composable
 private fun ModelMissingCard(onDownloadModel: () -> Unit, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-            horizontalAlignment = Alignment.End,
-        ) {
-            Text(text = stringResource(R.string.model_missing), style = MaterialTheme.typography.bodyLarge)
-            Button(onClick = onDownloadModel, shapes = ButtonDefaults.shapes()) {
-                Text(stringResource(R.string.download_model))
-            }
-        }
+    ModelCard(message = stringResource(R.string.model_missing), modifier = modifier) {
+        MainActionButton(
+            label = stringResource(R.string.download_model),
+            onClick = onDownloadModel,
+            modifier = Modifier.align(Alignment.End),
+        )
     }
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ProgressCard(message: String, fraction: Float?, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(text = message, style = MaterialTheme.typography.bodyLarge)
-            if (fraction == null) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            } else {
-                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
-            }
+    ModelCard(message = message, modifier = modifier) {
+        if (fraction == null) {
+            LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
+        } else {
+            val animatedFraction by animateFloatAsState(fraction, ProgressIndicatorDefaults.ProgressAnimationSpec)
+            LinearWavyProgressIndicator(progress = { animatedFraction }, modifier = Modifier.fillMaxWidth())
         }
-    }
-}
-
-@Composable
-private fun MessageCard(message: String, modifier: Modifier = Modifier) {
-    Card(modifier = modifier) {
-        Text(text = message, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -284,6 +298,7 @@ private fun MessageDialog(message: String, onDismiss: () -> Unit) {
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RecordDialog(
     record: RecognizedRecord,
@@ -316,7 +331,7 @@ private fun RecordDialog(
                         .clip(MaterialTheme.shapes.medium),
                     contentScale = ContentScale.FillWidth,
                 )
-                Text(text = record.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Text(text = record.artist, style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
                 Text(text = record.album, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }
         },
