@@ -64,9 +64,9 @@ file carries everything a session needs. It is the only place for working rules 
   route for coroutines) and parsed from JSON by `parseRecord`. Multi-Token Prediction is on, as the
   LiteRT-LM guide recommends for every GPU task.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
-- **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`. No release
-  has shipped a database yet, so the schema stays at version 1 and is changed in place; a migration
-  is written only once a release contains the previous schema.
+- **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`. Release
+  0.0.2 is the first with a database and ships schema version 1, so every change from now on is a new
+  version with a migration.
   `RecordRepository` is the seam; the Room implementation is tested on an emulator
   (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
 - **Backup** (Thomas: vital) is Android's Auto Backup on every supported version. The model's folder
