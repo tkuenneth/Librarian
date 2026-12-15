@@ -14,17 +14,21 @@
  * limitations under the License.
  */
 
-package dev.tkuenneth.librarian.scan
+package dev.tkuenneth.librarian
 
-import android.graphics.Bitmap
-import javax.inject.Inject
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.window.core.layout.WindowSizeClass
 
-interface MediaRecognizer {
-    val isAvailable: Boolean
-    suspend fun recognize(frame: Bitmap): RecognizedMedia?
-}
+@Composable
+fun screenMargin(): Dp =
+    if (currentWindowAdaptiveInfoV2().windowSizeClass.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)) {
+        MEDIUM_MARGIN
+    } else {
+        COMPACT_MARGIN
+    }
 
-class NoMediaRecognizer @Inject constructor() : MediaRecognizer {
-    override val isAvailable = false
-    override suspend fun recognize(frame: Bitmap): RecognizedMedia? = null
-}
+val COMPACT_MARGIN = 16.dp
+val MEDIUM_MARGIN = 24.dp

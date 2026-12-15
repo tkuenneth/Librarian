@@ -17,14 +17,23 @@
 package dev.tkuenneth.librarian.scan
 
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import android.widget.Toast
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -32,109 +41,262 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.screenMargin
 
 @Composable
 fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
     val context = LocalContext.current
-    var hasCameraPermission by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+    val activity = LocalActivity.current
+    var hasCameraPermission by remember { mutableStateOf(context.hasCameraPermission()) }
+    var cameraPermanentlyDenied by rememberSaveable { mutableStateOf(false) }
     val permissionRequest = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasCameraPermission = granted
+        cameraPermanentlyDenied =
+            !granted && activity?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        hasCameraPermission = context.hasCameraPermission()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
     LaunchedEffect(lifecycleOwner, hasCameraPermission) {
-        if (hasCameraPermission) viewModel.showCamera(lifecycleOwner)
+        if (hasCameraPermission) {
+            try {
+                viewModel.showCamera(lifecycleOwner)
+            } catch (_: SecurityException) {
+                hasCameraPermission = false
+            }
+        }
     }
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
-    val recognized by viewModel.recognized.collectAsStateWithLifecycle()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     ScanScreen(
         hasCameraPermission = hasCameraPermission,
+        cameraPermanentlyDenied = cameraPermanentlyDenied,
         surfaceRequest = surfaceRequest,
-        recognized = recognized,
+        state = state,
         onRequestCameraPermission = { permissionRequest.launch(Manifest.permission.CAMERA) },
+        onOpenSettings = { context.openAppSettings() },
+        onDownloadModel = viewModel::downloadModel,
+        onSave = viewModel::save,
+        onResume = viewModel::resume,
     )
 }
 
 @Composable
 fun ScanScreen(
     hasCameraPermission: Boolean,
+    cameraPermanentlyDenied: Boolean,
     surfaceRequest: SurfaceRequest?,
-    recognized: RecognizedMedia?,
+    state: ScanState,
     onRequestCameraPermission: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onDownloadModel: () -> Unit,
+    onSave: () -> Unit,
+    onResume: () -> Unit,
 ) {
+    val margin = screenMargin()
     Box(modifier = Modifier.fillMaxSize()) {
         if (hasCameraPermission) {
             surfaceRequest?.let { request ->
                 CameraXViewfinder(surfaceRequest = request, modifier = Modifier.fillMaxSize())
             }
-            recognized?.let { media ->
-                RecognizedMediaCard(
-                    media = media,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .safeDrawingPadding()
-                        .padding(16.dp),
-                )
+            val overlayModifier = Modifier
+                .align(Alignment.BottomCenter)
+                .safeDrawingPadding()
+                .padding(margin)
+                .fillMaxWidth()
+            when (state) {
+                ScanState.Scanning -> Unit
+                ScanState.ModelMissing -> ModelMissingCard(onDownloadModel, overlayModifier)
+                is ScanState.ModelDownloading -> ModelDownloadingCard(state.fraction, overlayModifier)
+                is ScanState.Stored -> StoredRecordCard(state.record, onResume, overlayModifier)
+                is ScanState.New -> NewRecordCard(state.record, onSave, onResume, overlayModifier)
+                ScanState.Failed -> MessageCard(stringResource(R.string.model_failed), overlayModifier)
             }
         } else {
             CameraPermissionRequest(
+                permanentlyDenied = cameraPermanentlyDenied,
                 onRequestCameraPermission = onRequestCameraPermission,
+                onOpenSettings = onOpenSettings,
                 modifier = Modifier
                     .align(Alignment.Center)
                     .safeDrawingPadding()
-                    .padding(16.dp),
+                    .padding(margin),
             )
         }
     }
 }
 
 @Composable
-private fun CameraPermissionRequest(onRequestCameraPermission: () -> Unit, modifier: Modifier = Modifier) {
+private fun CameraPermissionRequest(
+    permanentlyDenied: Boolean,
+    onRequestCameraPermission: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
-            text = stringResource(R.string.camera_permission_rationale),
+            text = stringResource(
+                if (permanentlyDenied) R.string.camera_permission_denied else R.string.camera_permission_rationale
+            ),
             style = MaterialTheme.typography.bodyLarge,
             textAlign = TextAlign.Center,
         )
-        Button(onClick = onRequestCameraPermission, shapes = ButtonDefaults.shapes()) {
-            Text(stringResource(R.string.allow_camera))
+        Button(
+            onClick = if (permanentlyDenied) onOpenSettings else onRequestCameraPermission,
+            shapes = ButtonDefaults.shapes(),
+        ) {
+            Text(stringResource(if (permanentlyDenied) R.string.open_settings else R.string.allow_camera))
         }
     }
 }
 
 @Composable
-private fun RecognizedMediaCard(media: RecognizedMedia, modifier: Modifier = Modifier) {
-    Card(modifier = modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = media.title, style = MaterialTheme.typography.titleLarge)
-            Text(text = media.artist, style = MaterialTheme.typography.bodyLarge)
-            Text(text = stringResource(media.format.label), style = MaterialTheme.typography.labelLarge)
+private fun ModelMissingCard(onDownloadModel: () -> Unit, modifier: Modifier = Modifier) {
+    Card(modifier = modifier) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            horizontalAlignment = Alignment.End,
+        ) {
+            Text(text = stringResource(R.string.model_missing), style = MaterialTheme.typography.bodyLarge)
+            Button(onClick = onDownloadModel, shapes = ButtonDefaults.shapes()) {
+                Text(stringResource(R.string.download_model))
+            }
         }
     }
 }
+
+@Composable
+private fun ModelDownloadingCard(fraction: Float?, modifier: Modifier = Modifier) {
+    Card(modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(text = stringResource(R.string.model_downloading), style = MaterialTheme.typography.bodyLarge)
+            if (fraction == null) {
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageCard(message: String, modifier: Modifier = Modifier) {
+    Card(modifier = modifier) {
+        Text(text = message, modifier = Modifier.padding(16.dp), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun StoredRecordCard(record: RecognizedRecord, onResume: () -> Unit, modifier: Modifier = Modifier) {
+    Card(onClick = onResume, modifier = modifier) {
+        RecordContent(
+            record = record,
+            icon = R.drawable.ic_check_circle_filled,
+            tint = if (isSystemInDarkTheme()) StoredDark else StoredLight,
+            status = stringResource(R.string.record_stored),
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+@Composable
+private fun NewRecordCard(
+    record: RecognizedRecord,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Card(modifier = modifier) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RecordContent(
+                record = record,
+                icon = R.drawable.ic_cancel_filled,
+                tint = MaterialTheme.colorScheme.error,
+                status = stringResource(R.string.record_new),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            ) {
+                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.dismiss))
+                }
+                Button(onClick = onSave, shapes = ButtonDefaults.shapes()) {
+                    Text(stringResource(R.string.save))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordContent(
+    record: RecognizedRecord,
+    icon: Int,
+    tint: Color,
+    status: String,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painter = painterResource(icon), contentDescription = null, tint = tint)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(text = record.album, style = MaterialTheme.typography.titleLarge)
+            Text(text = record.artist, style = MaterialTheme.typography.bodyLarge)
+            Text(text = stringResource(record.kind.label), style = MaterialTheme.typography.labelLarge)
+            Text(text = status, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+private fun Context.hasCameraPermission(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun Context.openAppSettings() {
+    try {
+        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts(PACKAGE_SCHEME, packageName, null)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(this, R.string.settings_not_found, Toast.LENGTH_LONG).show()
+    }
+}
+
+private const val PACKAGE_SCHEME = "package"
+private val StoredLight = Color(0xFF2E7D32)
+private val StoredDark = Color(0xFF81C995)

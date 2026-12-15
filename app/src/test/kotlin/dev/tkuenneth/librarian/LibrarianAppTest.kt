@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +47,11 @@ class LibrarianAppTest {
     private val library get() = composeTestRule.activity.getString(R.string.library)
     private val allowCamera get() = composeTestRule.activity.getString(R.string.allow_camera)
     private val libraryEmpty get() = composeTestRule.activity.getString(R.string.library_empty)
+
+    @Test
+    fun theNavigationBar_getsNoSystemScrim() {
+        assertFalse(composeTestRule.activity.window.isNavigationBarContrastEnforced)
+    }
 
     @Test
     fun theAppStartsOnScan() {

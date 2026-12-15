@@ -14,14 +14,26 @@
  * limitations under the License.
  */
 
-package dev.tkuenneth.librarian.scan
+package dev.tkuenneth.librarian.record
 
 import androidx.annotation.StringRes
 import dev.tkuenneth.librarian.R
 
-data class RecognizedMedia(val artist: String, val title: String, val format: MediaFormat)
+data class RecognizedRecord(val artist: String, val album: String, val kind: RecordKind) {
 
-enum class MediaFormat(@param:StringRes val label: Int) {
-    Vinyl(R.string.media_format_vinyl),
-    CompactDisc(R.string.media_format_cd),
+    val artistKey: String get() = artist.matchKey()
+
+    val albumKey: String get() = album.matchKey()
+
+    fun matches(other: RecognizedRecord): Boolean =
+        artistKey == other.artistKey && albumKey == other.albumKey && kind == other.kind
 }
+
+enum class RecordKind(@param:StringRes val label: Int) {
+    Lp(R.string.record_kind_lp),
+    Single(R.string.record_kind_single),
+}
+
+data class StoredRecord(val id: Long, val record: RecognizedRecord)
+
+private fun String.matchKey(): String = trim().lowercase()

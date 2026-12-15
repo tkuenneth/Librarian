@@ -16,33 +16,78 @@
 
 package dev.tkuenneth.librarian.library
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.record.StoredRecord
+import dev.tkuenneth.librarian.screenMargin
 
 @Composable
-fun LibraryScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(16.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = stringResource(R.string.library_empty),
-            style = MaterialTheme.typography.bodyLarge,
-            textAlign = TextAlign.Center,
-        )
+fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
+    val records by viewModel.records.collectAsStateWithLifecycle()
+    LibraryScreen(records)
+}
+
+@Composable
+fun LibraryScreen(records: List<StoredRecord>) {
+    val margin = screenMargin()
+    if (records.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(margin),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.library_empty),
+                style = MaterialTheme.typography.bodyLarge,
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = margin),
+            contentPadding = WindowInsets.safeDrawing.asPaddingValues(),
+            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+        ) {
+            itemsIndexed(
+                items = records,
+                key = { _, stored -> stored.id },
+                contentType = { _, _ -> RECORD_CONTENT_TYPE },
+            ) { index, stored ->
+                SegmentedListItem(
+                    shapes = ListItemDefaults.segmentedShapes(index, records.size),
+                    supportingContent = { Text(stored.record.artist) },
+                    trailingContent = { Text(stringResource(stored.record.kind.label)) },
+                ) {
+                    Text(stored.record.album)
+                }
+            }
+        }
     }
 }
+
+private const val RECORD_CONTENT_TYPE = "record"

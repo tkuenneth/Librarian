@@ -28,7 +28,7 @@ import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import dev.tkuenneth.librarian.library.LibraryScreen
+import dev.tkuenneth.librarian.library.LibraryRoute
 import dev.tkuenneth.librarian.navigation.Library
 import dev.tkuenneth.librarian.navigation.Navigator
 import dev.tkuenneth.librarian.navigation.Scan
@@ -66,7 +66,7 @@ fun LibrarianApp() {
             ),
             entryProvider = entryProvider {
                 entry<Scan> { ScanRoute() }
-                entry<Library> { LibraryScreen() }
+                entry<Library> { LibraryRoute() }
             },
         )
     }

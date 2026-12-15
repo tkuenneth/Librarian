@@ -7,14 +7,20 @@ file carries everything a session needs. It is the only place for working rules 
 ## The product
 
 - Two top-level destinations: **Scan** and **Library**.
-- **Scan** shows a permanent camera preview. Its frames are fed continuously to a **local** model
-  that reads media data (artist, title, format) from the image. No frame leaves the device.
-- **Library** will show the scanned items. Today it is an empty state.
-- The focus is vinyl and CDs.
-- The model will be one of **Google's open models (Gemma), integrated with Google's latest Android
-  APIs for on-device models** (LiteRT-LM today). Which model and how it gets onto the device is not
-  decided yet; ask before building it. Until then `NoMediaRecognizer` is bound and no frames are taken
-  from the camera.
+- **Scan** shows a permanent camera preview. The newest frame goes to a **local** model whenever the
+  model is free; it reads artist, album and LP or Single from a vinyl record. No frame leaves the
+  device.
+- A recognized record is looked up in the library. Stored: a green checkmark, tap to continue. New: a
+  red x with *Save* and *Dismiss*. While either shows, no frame goes to the model; the preview keeps
+  running. A record that was dismissed or continued is ignored until something else or nothing is in
+  view.
+- "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
+- **Library** lists the saved records, newest first.
+- The focus is vinyl; CDs come later.
+- The model is **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.48 GB, Apache 2.0) run with **LiteRT-LM**
+  on the GPU. The app downloads it once from Google's `litert-community` page on Hugging Face with
+  `DownloadManager`, Wi-Fi only, pinned to one revision and checked by its size. This download is the
+  only use of the `INTERNET` permission. It needs a phone with about 8 GB of memory.
 
 ## How the app is built
 
@@ -26,10 +32,18 @@ file carries everything a session needs. It is the only place for working rules 
   Back always leaves the app through Scan.
 - **CameraX** with `CameraXViewfinder` (never `PreviewView` in an `AndroidView`). `ScanCamera` is the
   seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests.
-- `MediaRecognizer` is the seam for the model: it says whether a model is available and turns a frame
-  into a `RecognizedMedia` or null.
-- **Hilt** for injection. `ScanModule` binds the two seams; tests replace it with `FakeScanModule`
-  through `@TestInstallIn`.
+- `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
+  thread, a fresh conversation per frame, and the answer parsed from JSON by `parseRecord`.
+- `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
+- **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`.
+  `RecordRepository` is the seam; the Room implementation is tested on an emulator
+  (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
+- `ScanViewModel.state` is one flow of `ScanState`; it scans only while it is collected, the model is
+  ready and no overlay shows.
+- **Hilt** for injection. `ScanModule` and `DataModule` bind the seams; tests replace them with
+  `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
+- Two dependency constraints exist only for R8 (Guava for CameraX, WorkManager for LiteRT-LM); the
+  build file says why. A debug build never shows such a problem.
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
@@ -39,6 +53,7 @@ file carries everything a session needs. It is the only place for working rules 
 
 - `./gradlew :app:testDebugUnitTest` (all JVM tests, Robolectric included)
 - `./gradlew :app:lintDebug`
+- `ANDROID_SERIAL=<emulator> ./gradlew :app:connectedDebugAndroidTest` (the Room tests, emulator only)
 - `./gradlew :app:assembleDebug`
 - `ANDROID_SERIAL=<serial> ./gradlew :app:installDebug` (always name the device)
 
@@ -80,8 +95,12 @@ file carries everything a session needs. It is the only place for working rules 
 
 This repo differs from Thomas's other repos: **Claude is a visible contributor here.**
 
-- Claude commits finished, tested steps and pushes them to `main`, so local and cloud sessions stay in
-  step. Pull with `git pull --ff-only` before starting work.
+- **Every repo action needs Thomas's approval first** (2026-12-15): a commit, a push, a tag, and any
+  change on GitHub. Ask one question that names the action and wait for his yes. Design and
+  implementation questions are answered by Claude with the most probable sensible choice, stated in
+  one line.
+- With that approval Claude commits finished, tested steps and pushes them to `main`, so local and
+  cloud sessions stay in step. Pull with `git pull --ff-only` before starting work.
 - Each commit by Claude ends with the `Co-Authored-By:` line of the model that wrote it, as the
   session provides it (for example `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`).
 - One imperative subject line of at most about 70 characters, no full stop, no body. A fix of broken

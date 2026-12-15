@@ -2,9 +2,21 @@
     <string name="app_name">Librarian</string>
     <string name="scan">Scan</string>
     <string name="library">Library</string>
-    <string name="camera_permission_rationale">Librarian uses the camera to recognize your vinyl records and CDs.</string>
+    <string name="camera_permission_rationale">Librarian uses the camera to recognize your vinyl records.</string>
     <string name="allow_camera">Allow camera access</string>
+    <string name="camera_permission_denied">Camera access is turned off. You can allow it in the settings of Librarian.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="settings_not_found">The settings could not be opened</string>
     <string name="library_empty">Nothing scanned yet</string>
-    <string name="media_format_vinyl">Vinyl</string>
-    <string name="media_format_cd">CD</string>
+    <string name="record_kind_lp">LP</string>
+    <string name="record_kind_single">Single</string>
+    <string name="model_missing">To recognize records, Librarian needs its model once. The download is 2.5 GB and runs over Wi-Fi only.</string>
+    <string name="download_model">Download model</string>
+    <string name="model_downloading">Downloading the model over Wi-Fi</string>
+    <string name="model_download_title">Librarian model</string>
+    <string name="model_failed">The model could not read the camera picture</string>
+    <string name="record_stored">Already in your library. Tap to continue</string>
+    <string name="record_new">Not in your library yet</string>
+    <string name="save">Save</string>
+    <string name="dismiss">Dismiss</string>
 </resources>

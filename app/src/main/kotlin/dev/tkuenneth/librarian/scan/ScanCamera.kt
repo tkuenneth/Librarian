@@ -18,6 +18,7 @@ package dev.tkuenneth.librarian.scan
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Matrix
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
@@ -26,8 +27,9 @@ import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
+import dev.tkuenneth.librarian.di.DefaultDispatcher
 import javax.inject.Inject
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.awaitClose
@@ -46,6 +48,7 @@ interface ScanCamera {
 
 class CameraXScanCamera @Inject constructor(
     @param:ApplicationContext private val context: Context,
+    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ScanCamera {
 
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
@@ -60,8 +63,8 @@ class CameraXScanCamera @Inject constructor(
         .build()
 
     override val frames: Flow<Bitmap> = callbackFlow {
-        analysis.setAnalyzer(Dispatchers.Default.asExecutor()) { image ->
-            image.use { trySend(it.toBitmap()) }
+        analysis.setAnalyzer(defaultDispatcher.asExecutor()) { image ->
+            image.use { trySend(it.toBitmap().rotated(it.imageInfo.rotationDegrees)) }
         }
         awaitClose { analysis.clearAnalyzer() }
     }.conflate()
@@ -77,3 +80,6 @@ class CameraXScanCamera @Inject constructor(
         }
     }
 }
+
+private fun Bitmap.rotated(degrees: Int): Bitmap =
+    if (degrees == 0) this else Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true)

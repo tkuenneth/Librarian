@@ -19,13 +19,19 @@ package dev.tkuenneth.librarian.testsupport
 import android.graphics.Bitmap
 import androidx.camera.core.SurfaceRequest
 import androidx.lifecycle.LifecycleOwner
-import dev.tkuenneth.librarian.scan.MediaRecognizer
-import dev.tkuenneth.librarian.scan.RecognizedMedia
+import dev.tkuenneth.librarian.data.RecordRepository
+import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.StoredRecord
+import dev.tkuenneth.librarian.scan.ModelState
+import dev.tkuenneth.librarian.scan.ModelStore
+import dev.tkuenneth.librarian.scan.RecordRecognizer
 import dev.tkuenneth.librarian.scan.ScanCamera
 import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 
 class FakeScanCamera @Inject constructor() : ScanCamera {
     override val surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
@@ -38,17 +44,40 @@ class FakeScanCamera @Inject constructor() : ScanCamera {
     }
 }
 
-class FakeMediaRecognizer(
-    override val isAvailable: Boolean = true,
-    private val recognized: RecognizedMedia? = null,
-) : MediaRecognizer {
-    val frames = mutableListOf<Bitmap>()
+class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
+    var recognized: RecognizedRecord? = null
+    var failure: Exception? = null
+    val modelPaths = mutableListOf<String>()
+    var closed = false
 
-    @Inject
-    constructor() : this(isAvailable = false)
-
-    override suspend fun recognize(frame: Bitmap): RecognizedMedia? {
-        frames += frame
+    override suspend fun recognize(modelPath: String, frame: Bitmap): RecognizedRecord? {
+        modelPaths += modelPath
+        failure?.let { throw it }
         return recognized
+    }
+
+    override fun close() {
+        closed = true
+    }
+}
+
+@Singleton
+class FakeModelStore @Inject constructor() : ModelStore {
+    override val state = MutableStateFlow<ModelState>(ModelState.Missing)
+    var downloads = 0
+
+    override suspend fun download() {
+        downloads++
+    }
+}
+
+@Singleton
+class FakeRecordRepository @Inject constructor() : RecordRepository {
+    override val records = MutableStateFlow<List<StoredRecord>>(emptyList())
+
+    override suspend fun contains(record: RecognizedRecord): Boolean = records.value.any { it.record.matches(record) }
+
+    override suspend fun save(record: RecognizedRecord) {
+        if (!contains(record)) records.update { listOf(StoredRecord(it.size + 1L, record)) + it }
     }
 }

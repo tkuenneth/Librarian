@@ -21,7 +21,7 @@ import dagger.Module
 import dagger.hilt.android.components.ViewModelComponent
 import dagger.hilt.testing.TestInstallIn
 import dev.tkuenneth.librarian.di.ScanModule
-import dev.tkuenneth.librarian.scan.MediaRecognizer
+import dev.tkuenneth.librarian.scan.RecordRecognizer
 import dev.tkuenneth.librarian.scan.ScanCamera
 
 @Module
@@ -32,5 +32,5 @@ abstract class FakeScanModule {
     abstract fun scanCamera(camera: FakeScanCamera): ScanCamera
 
     @Binds
-    abstract fun mediaRecognizer(recognizer: FakeMediaRecognizer): MediaRecognizer
+    abstract fun recordRecognizer(recognizer: FakeRecordRecognizer): RecordRecognizer
 }

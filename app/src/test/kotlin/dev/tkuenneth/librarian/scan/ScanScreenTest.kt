@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -38,55 +39,115 @@ class ScanScreenTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val allowCamera = context.getString(R.string.allow_camera)
-    private var permissionRequests = 0
+    private val downloadModel = context.getString(R.string.download_model)
+    private val save = context.getString(R.string.save)
+    private val dismiss = context.getString(R.string.dismiss)
+    private val stored = context.getString(R.string.record_stored)
+    private val events = mutableListOf<String>()
 
-    private fun show(hasCameraPermission: Boolean, recognized: RecognizedMedia? = null) {
+    private fun show(state: ScanState, hasCameraPermission: Boolean = true, cameraPermanentlyDenied: Boolean = false) {
         composeTestRule.setContent {
             LibrarianTheme {
                 ScanScreen(
                     hasCameraPermission = hasCameraPermission,
+                    cameraPermanentlyDenied = cameraPermanentlyDenied,
                     surfaceRequest = null,
-                    recognized = recognized,
-                    onRequestCameraPermission = { permissionRequests++ },
+                    state = state,
+                    onRequestCameraPermission = { events += PERMISSION },
+                    onOpenSettings = { events += SETTINGS },
+                    onDownloadModel = { events += DOWNLOAD },
+                    onSave = { events += SAVE },
+                    onResume = { events += RESUME },
                 )
             }
         }
     }
 
+    private fun assertRecordShown() {
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(NIGHT_FERRY.kind.label)).assertIsDisplayed()
+    }
+
     @Test
     fun withoutThePermission_theScreenExplainsAndAsksForIt() {
-        show(hasCameraPermission = false)
-
+        show(ScanState.New(NIGHT_FERRY), hasCameraPermission = false)
         composeTestRule.onNodeWithText(context.getString(R.string.camera_permission_rationale)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertDoesNotExist()
         composeTestRule.onNodeWithText(allowCamera).performClick()
-
-        assertEquals(1, permissionRequests)
+        assertEquals(listOf(PERMISSION), events)
     }
 
     @Test
-    fun withThePermission_theScreenDoesNotAskForIt() {
-        show(hasCameraPermission = true)
-
+    fun aPermanentlyDeniedPermission_leadsToTheSettingsInsteadOfAskingAgain() {
+        show(ScanState.Scanning, hasCameraPermission = false, cameraPermanentlyDenied = true)
+        composeTestRule.onNodeWithText(context.getString(R.string.camera_permission_denied)).assertIsDisplayed()
         composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.open_settings)).performClick()
+        assertEquals(listOf(SETTINGS), events)
     }
 
     @Test
-    fun aRecognizedAlbum_isShownWithArtistTitleAndFormat() {
-        show(hasCameraPermission = true, recognized = ALBUM)
-
-        composeTestRule.onNodeWithText(ALBUM.title).assertIsDisplayed()
-        composeTestRule.onNodeWithText(ALBUM.artist).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(R.string.media_format_cd)).assertIsDisplayed()
+    fun whileScanning_nothingCoversThePreview() {
+        show(ScanState.Scanning)
+        composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
+        composeTestRule.onNodeWithText(downloadModel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(save).assertDoesNotExist()
     }
 
     @Test
-    fun withoutThePermission_aRecognizedAlbumIsNotShown() {
-        show(hasCameraPermission = false, recognized = ALBUM)
+    fun aMissingModel_isExplainedAndCanBeDownloaded() {
+        show(ScanState.ModelMissing)
+        composeTestRule.onNodeWithText(context.getString(R.string.model_missing)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(downloadModel).performClick()
+        assertEquals(listOf(DOWNLOAD), events)
+    }
 
-        composeTestRule.onNodeWithText(ALBUM.title).assertDoesNotExist()
+    @Test
+    fun aDownloadingModel_isShownWithoutTheDownloadButton() {
+        show(ScanState.ModelDownloading(HALF))
+        composeTestRule.onNodeWithText(context.getString(R.string.model_downloading)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(downloadModel).assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewRecord_canBeSaved() {
+        show(ScanState.New(NIGHT_FERRY))
+        assertRecordShown()
+        composeTestRule.onNodeWithText(context.getString(R.string.record_new)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(save).performClick()
+        assertEquals(listOf(SAVE), events)
+    }
+
+    @Test
+    fun aNewRecord_canBeDismissed() {
+        show(ScanState.New(NIGHT_FERRY))
+        composeTestRule.onNodeWithText(dismiss).performClick()
+        assertEquals(listOf(RESUME), events)
+    }
+
+    @Test
+    fun aStoredRecord_isConfirmedWithoutSaveAndContinuesOnATap() {
+        show(ScanState.Stored(NIGHT_FERRY))
+        assertRecordShown()
+        composeTestRule.onNodeWithText(save).assertDoesNotExist()
+        composeTestRule.onNodeWithText(dismiss).assertDoesNotExist()
+        composeTestRule.onNodeWithText(stored).performClick()
+        assertEquals(listOf(RESUME), events)
+    }
+
+    @Test
+    fun aFailedModel_isReported() {
+        show(ScanState.Failed)
+        composeTestRule.onNodeWithText(context.getString(R.string.model_failed)).assertIsDisplayed()
     }
 
     private companion object {
-        val ALBUM = RecognizedMedia(artist = "The Paper Lanterns", title = "Night Ferry", format = MediaFormat.CompactDisc)
+        const val HALF = 0.5f
+        const val PERMISSION = "permission"
+        const val SETTINGS = "settings"
+        const val DOWNLOAD = "download"
+        const val SAVE = "save"
+        const val RESUME = "resume"
     }
 }
