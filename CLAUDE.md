@@ -84,6 +84,9 @@ file carries everything a session needs. It is the only place for working rules 
   `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
 - Two dependency constraints exist only for R8 (Guava for CameraX, WorkManager for LiteRT-LM); the
   build file says why. A debug build never shows such a problem.
+- `app/src/main/keepRules/rules.keep` keeps LiteRT-LM's classes: its native code looks methods up by
+  name, and the library ships no rules of its own (google-ai-edge/LiteRT-LM issue 3739). Without it a
+  release build crashes on the first picture.
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
