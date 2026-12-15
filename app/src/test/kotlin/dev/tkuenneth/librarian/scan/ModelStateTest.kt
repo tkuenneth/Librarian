@@ -44,6 +44,14 @@ class ModelStateTest {
     }
 
     @Test
+    fun aRunningDownloadWhoseFileIsAlreadyReservedInFull_isStillDownloading() {
+        assertEquals(
+            ModelState.Downloading(QUARTER),
+            modelState(PATH, MODEL_SIZE_BYTES, DownloadProgress(MODEL_SIZE_BYTES / 4, MODEL_SIZE_BYTES)),
+        )
+    }
+
+    @Test
     fun aDownloadOfUnknownSize_reportsNoFraction() {
         assertEquals(ModelState.Downloading(null), modelState(PATH, 0, DownloadProgress(0, UNKNOWN_SIZE)))
     }

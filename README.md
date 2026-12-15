@@ -7,7 +7,7 @@ recognition runs on the device.
 
 *Scan* shows the camera preview and looks for vinyl records in it. A record that is not in the
 library yet can be saved; *Library* lists the saved ones. The model that reads the covers is Google's
-Gemma 4, which the app downloads once (2.5 GB, over Wi-Fi).
+Gemma 4, which the app downloads once (2.5 GB, requires a connection without a data limit).
 
 ## Build
 

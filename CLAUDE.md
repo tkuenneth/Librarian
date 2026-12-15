@@ -19,7 +19,7 @@ file carries everything a session needs. It is the only place for working rules 
 - The focus is vinyl; CDs come later.
 - The model is **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.48 GB, Apache 2.0) run with **LiteRT-LM**
   on the GPU. The app downloads it once from Google's `litert-community` page on Hugging Face with
-  `DownloadManager`, Wi-Fi only, pinned to one revision and checked by its size. This download is the
+  `DownloadManager`, only on unmetered connections, pinned to one revision and checked by its size. This download is the
   only use of the `INTERNET` permission. It needs a phone with about 8 GB of memory.
 
 ## How the app is built

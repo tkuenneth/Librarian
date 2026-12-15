@@ -50,10 +50,11 @@ interface ModelStore {
 data class DownloadProgress(val downloadedBytes: Long, val totalBytes: Long)
 
 internal fun modelState(path: String, fileLength: Long, download: DownloadProgress?): ModelState = when {
+    download != null && download.totalBytes > 0 ->
+        ModelState.Downloading(download.downloadedBytes.toFloat() / download.totalBytes)
+    download != null -> ModelState.Downloading(null)
     fileLength == MODEL_SIZE_BYTES -> ModelState.Ready(path)
-    download == null -> ModelState.Missing
-    download.totalBytes > 0 -> ModelState.Downloading(download.downloadedBytes.toFloat() / download.totalBytes)
-    else -> ModelState.Downloading(null)
+    else -> ModelState.Missing
 }
 
 class DownloadManagerModelStore @Inject constructor(
