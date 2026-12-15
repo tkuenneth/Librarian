@@ -19,13 +19,17 @@ package dev.tkuenneth.librarian
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
+import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -51,6 +55,22 @@ class LibrarianAppTest {
     @Test
     fun theNavigationBar_getsNoSystemScrim() {
         assertFalse(composeTestRule.activity.window.isNavigationBarContrastEnforced)
+    }
+
+    @Test
+    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
+    fun onAnUprightPhone_theDestinationsSitSideBySide() {
+        val scanBounds = composeTestRule.onNodeWithText(scan).getUnclippedBoundsInRoot()
+        val libraryBounds = composeTestRule.onNodeWithText(library).getUnclippedBoundsInRoot()
+        assertTrue(libraryBounds.left >= scanBounds.right)
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_ON_ITS_SIDE_WINDOW)
+    fun onAPhoneOnItsSide_theDestinationsAreStackedInARail() {
+        val scanBounds = composeTestRule.onNodeWithText(scan).getUnclippedBoundsInRoot()
+        val libraryBounds = composeTestRule.onNodeWithText(library).getUnclippedBoundsInRoot()
+        assertTrue(libraryBounds.top >= scanBounds.bottom)
     }
 
     @Test

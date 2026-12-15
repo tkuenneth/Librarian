@@ -19,6 +19,7 @@ package dev.tkuenneth.librarian.scan
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -45,16 +46,23 @@ class ScanScreenTest {
     private val stored = context.getString(R.string.record_stored)
     private val events = mutableListOf<String>()
 
-    private fun show(state: ScanState, hasCameraPermission: Boolean = true, cameraPermanentlyDenied: Boolean = false) {
+    private fun show(
+        state: ScanState,
+        hasCameraPermission: Boolean = true,
+        cameraPermanentlyDenied: Boolean = false,
+        squareScanArea: Boolean = true,
+    ) {
         composeTestRule.setContent {
             LibrarianTheme {
                 ScanScreen(
                     hasCameraPermission = hasCameraPermission,
                     cameraPermanentlyDenied = cameraPermanentlyDenied,
+                    squareScanArea = squareScanArea,
                     surfaceRequest = null,
                     state = state,
                     onRequestCameraPermission = { events += PERMISSION },
                     onOpenSettings = { events += SETTINGS },
+                    onViewfinderSize = {},
                     onDownloadModel = { events += DOWNLOAD },
                     onSave = { events += SAVE },
                     onResume = { events += RESUME },
@@ -108,6 +116,37 @@ class ScanScreenTest {
         show(ScanState.ModelDownloading(HALF))
         composeTestRule.onNodeWithText(context.getString(R.string.model_downloading)).assertIsDisplayed()
         composeTestRule.onNodeWithText(downloadModel).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSquareScanArea_dimsTheRestOfThePreview() {
+        show(ScanState.Scanning)
+        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertExists()
+    }
+
+    @Test
+    fun aScanAreaThatIsTheWholePreview_dimsNothing() {
+        show(ScanState.Scanning, squareScanArea = false)
+        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun withoutTheCamera_nothingIsDimmed() {
+        show(ScanState.Scanning, hasCameraPermission = false)
+        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun aStartingModel_isShownWithoutTheDownloadButton() {
+        show(ScanState.ModelStarting)
+        composeTestRule.onNodeWithText(context.getString(R.string.model_starting)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(downloadModel).assertDoesNotExist()
+    }
+
+    @Test
+    fun aModelThatCouldNotStart_isReported() {
+        show(ScanState.ModelStartFailed)
+        composeTestRule.onNodeWithText(context.getString(R.string.model_start_failed)).assertIsDisplayed()
     }
 
     @Test

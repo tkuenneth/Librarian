@@ -17,6 +17,7 @@
 package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
+import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.FakeModelStore
 import dev.tkuenneth.librarian.testsupport.FakeRecordRecognizer
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
@@ -51,9 +52,18 @@ class ScanViewModelTest {
     private val viewModel = ScanViewModel(camera, modelStore, recognizer, repository)
     private val frame = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)
 
+    private fun TestScope.observe() {
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
+    }
+
     private fun TestScope.observeWithModel() {
         modelStore.state.value = ModelState.Ready(MODEL_PATH)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
+        observe()
+    }
+
+    private suspend fun show(record: RecognizedRecord?) {
+        recognizer.recognized = record
+        camera.frames.emit(frame)
     }
 
     @Test
@@ -82,19 +92,50 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun whileTheModelStarts_thatIsShownAndNoFramesAreTaken() = runTest {
+        recognizer.loadGate.value = false
+        observeWithModel()
+        assertEquals(ScanState.ModelStarting, viewModel.state.value)
+        assertEquals(listOf(MODEL_PATH), recognizer.modelPaths)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+        recognizer.loadGate.value = true
+        assertEquals(ScanState.Scanning, viewModel.state.value)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aModelThatCannotStart_isReportedAndTheFileIsCheckedAgain() = runTest {
+        recognizer.loadFailure = IllegalStateException()
+        observeWithModel()
+        assertEquals(ScanState.ModelStartFailed, viewModel.state.value)
+        assertEquals(1, modelStore.refreshes)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aStartedModel_isNotStartedAgainWhenTheStateIsObservedAgain() = runTest {
+        modelStore.state.value = ModelState.Ready(MODEL_PATH)
+        val first = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
+        first.cancel()
+        testScheduler.advanceTimeBy(STOP_TIMEOUT_MILLIS + 1)
+        observe()
+        assertEquals(listOf(MODEL_PATH), recognizer.modelPaths)
+        assertEquals(ScanState.Scanning, viewModel.state.value)
+    }
+
+    @Test
     fun aFrameWithoutARecord_keepsScanning() = runTest {
         observeWithModel()
-        camera.frames.emit(frame)
-        assertEquals(listOf(MODEL_PATH), recognizer.modelPaths)
+        show(null)
+        assertEquals(1, recognizer.recognitions)
         assertEquals(ScanState.Scanning, viewModel.state.value)
     }
 
     @Test
     fun aRecordThatIsNotStored_isOfferedAndScanningStops() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        show(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
         assertEquals(0, camera.frames.subscriptionCount.value)
     }
 
@@ -103,9 +144,8 @@ class ScanViewModelTest {
         repository.save(NIGHT_FERRY)
         observeWithModel()
         val shouted = NIGHT_FERRY.copy(artist = " ${NIGHT_FERRY.artist.uppercase()} ", album = NIGHT_FERRY.album.lowercase())
-        recognizer.recognized = shouted
-        camera.frames.emit(frame)
-        assertEquals(ScanState.Stored(shouted), viewModel.state.value)
+        show(shouted)
+        assertEquals(ScanState.Stored(shouted, feedbackPending = true), viewModel.state.value)
         assertEquals(0, camera.frames.subscriptionCount.value)
     }
 
@@ -114,16 +154,14 @@ class ScanViewModelTest {
         repository.save(NIGHT_FERRY)
         observeWithModel()
         val single = NIGHT_FERRY.copy(kind = GLASS_HARBOUR.kind)
-        recognizer.recognized = single
-        camera.frames.emit(frame)
-        assertEquals(ScanState.New(single), viewModel.state.value)
+        show(single)
+        assertEquals(ScanState.New(single, feedbackPending = true), viewModel.state.value)
     }
 
     @Test
     fun saving_storesTheRecordAndConfirmsIt() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.save()
         assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
         assertEquals(ScanState.Stored(NIGHT_FERRY), viewModel.state.value)
@@ -133,8 +171,7 @@ class ScanViewModelTest {
     @Test
     fun dismissing_storesNothingAndScansAgain() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.resume()
         assertTrue(repository.records.value.isEmpty())
         assertEquals(ScanState.Scanning, viewModel.state.value)
@@ -144,8 +181,7 @@ class ScanViewModelTest {
     @Test
     fun aDismissedRecordStillInView_isNotOfferedAgain() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.resume()
         camera.frames.emit(frame)
         assertEquals(ScanState.Scanning, viewModel.state.value)
@@ -154,36 +190,47 @@ class ScanViewModelTest {
     @Test
     fun aDismissedRecord_isOfferedAgainOnceItHasLeftTheView() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.resume()
-        recognizer.recognized = null
-        camera.frames.emit(frame)
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
-        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        show(null)
+        show(NIGHT_FERRY)
+        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
     }
 
     @Test
     fun afterADismissal_anotherRecordIsOffered() = runTest {
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.resume()
-        recognizer.recognized = GLASS_HARBOUR
-        camera.frames.emit(frame)
-        assertEquals(ScanState.New(GLASS_HARBOUR), viewModel.state.value)
+        show(GLASS_HARBOUR)
+        assertEquals(ScanState.New(GLASS_HARBOUR, feedbackPending = true), viewModel.state.value)
     }
 
     @Test
     fun continuingAfterAStoredRecord_scansAgainAndIgnoresItWhileInView() = runTest {
         repository.save(NIGHT_FERRY)
         observeWithModel()
-        recognizer.recognized = NIGHT_FERRY
-        camera.frames.emit(frame)
+        show(NIGHT_FERRY)
         viewModel.resume()
         camera.frames.emit(frame)
         assertEquals(ScanState.Scanning, viewModel.state.value)
+    }
+
+    @Test
+    fun onceTheFeedbackIsGiven_itIsNoLongerPendingAndTheRecordStays() = runTest {
+        observeWithModel()
+        show(NIGHT_FERRY)
+        viewModel.feedbackGiven()
+        assertEquals(ScanState.New(NIGHT_FERRY), viewModel.state.value)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun whileARecordIsShown_theModelSeesNoFurtherFrames() = runTest {
+        observeWithModel()
+        show(NIGHT_FERRY)
+        camera.frames.emit(frame)
+        assertEquals(1, recognizer.recognitions)
     }
 
     @Test
@@ -198,5 +245,6 @@ class ScanViewModelTest {
         const val FRAME_SIZE = 2
         const val HALF = 0.5f
         const val MODEL_PATH = "/models/gemma.litertlm"
+        const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

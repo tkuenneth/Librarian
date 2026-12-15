@@ -22,7 +22,14 @@ sealed interface ScanState {
     data object Scanning : ScanState
     data object ModelMissing : ScanState
     data class ModelDownloading(val fraction: Float?) : ScanState
-    data class Stored(val record: RecognizedRecord) : ScanState
-    data class New(val record: RecognizedRecord) : ScanState
+    data object ModelStarting : ScanState
+    data object ModelStartFailed : ScanState
+    sealed interface Found : ScanState {
+        val record: RecognizedRecord
+        val feedbackPending: Boolean
+    }
+
+    data class Stored(override val record: RecognizedRecord, override val feedbackPending: Boolean = false) : Found
+    data class New(override val record: RecognizedRecord, override val feedbackPending: Boolean = false) : Found
     data object Failed : ScanState
 }

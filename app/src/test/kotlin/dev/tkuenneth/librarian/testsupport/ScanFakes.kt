@@ -26,32 +26,47 @@ import dev.tkuenneth.librarian.scan.ModelState
 import dev.tkuenneth.librarian.scan.ModelStore
 import dev.tkuenneth.librarian.scan.RecordRecognizer
 import dev.tkuenneth.librarian.scan.ScanCamera
+import dev.tkuenneth.librarian.scan.Viewfinder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
 class FakeScanCamera @Inject constructor() : ScanCamera {
     override val surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
     override val frames = MutableSharedFlow<Bitmap>()
     val shownTo = mutableListOf<LifecycleOwner>()
+    val viewfinders = mutableListOf<Viewfinder>()
 
-    override suspend fun show(lifecycleOwner: LifecycleOwner) {
+    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) {
         shownTo += lifecycleOwner
+        viewfinders += viewfinder
         awaitCancellation()
     }
 }
 
 class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
+    override val ready = MutableStateFlow(false)
     var recognized: RecognizedRecord? = null
     var failure: Exception? = null
+    var loadFailure: Exception? = null
+    val loadGate = MutableStateFlow(true)
     val modelPaths = mutableListOf<String>()
+    var recognitions = 0
     var closed = false
 
-    override suspend fun recognize(modelPath: String, frame: Bitmap): RecognizedRecord? {
+    override suspend fun load(modelPath: String) {
         modelPaths += modelPath
+        loadGate.first { it }
+        loadFailure?.let { throw it }
+        ready.value = true
+    }
+
+    override suspend fun recognize(frame: Bitmap): RecognizedRecord? {
+        recognitions++
         failure?.let { throw it }
         return recognized
     }
@@ -65,9 +80,14 @@ class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
 class FakeModelStore @Inject constructor() : ModelStore {
     override val state = MutableStateFlow<ModelState>(ModelState.Missing)
     var downloads = 0
+    var refreshes = 0
 
     override suspend fun download() {
         downloads++
+    }
+
+    override fun refresh() {
+        refreshes++
     }
 }
 

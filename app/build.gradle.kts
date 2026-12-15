@@ -49,6 +49,14 @@ android {
         unitTests {
             isIncludeAndroidResources = true
         }
+        screenshotTests.create("screenshotTest") {
+            engineVersion = libs.versions.screenshot.get()
+            targetVariants.add("debug")
+            dependencies {
+                implementation(libs.androidx.ui.tooling)
+                implementation(libs.screenshot.validation.api)
+            }
+        }
     }
 
     buildFeatures {
@@ -127,4 +135,7 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.test.runner)
     androidTestImplementation(libs.androidx.sqlite.bundled)
+    androidTestImplementation(libs.androidx.test.rules)
+    androidTestImplementation(libs.androidx.lifecycle.runtime.testing)
+    androidTestImplementation(libs.truth)
 }

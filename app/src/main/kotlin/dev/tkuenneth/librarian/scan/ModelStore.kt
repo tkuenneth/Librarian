@@ -45,6 +45,7 @@ sealed interface ModelState {
 interface ModelStore {
     val state: Flow<ModelState>
     suspend fun download()
+    fun refresh()
 }
 
 data class DownloadProgress(val downloadedBytes: Long, val totalBytes: Long)
@@ -88,8 +89,10 @@ class DownloadManagerModelStore @Inject constructor(
                 )
             }
         }
-        requests.update { it + 1 }
+        refresh()
     }
+
+    override fun refresh() = requests.update { it + 1 }
 
     private fun modelFile() = File(context.getExternalFilesDir(null), MODEL_FILE_NAME)
 

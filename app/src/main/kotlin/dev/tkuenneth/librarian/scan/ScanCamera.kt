@@ -19,36 +19,45 @@ package dev.tkuenneth.librarian.scan
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.graphics.Rect
+import android.util.Rational
+import android.util.Size
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.core.UseCaseGroup
+import androidx.camera.core.ViewPort
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.lifecycle.awaitInstance
 import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.tkuenneth.librarian.di.DefaultDispatcher
+import java.util.concurrent.Executors
 import javax.inject.Inject
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.flow.conflate
+
+data class Viewfinder(val width: Int, val height: Int, val rotation: Int, val squareScanArea: Boolean)
 
 interface ScanCamera {
     val surfaceRequest: StateFlow<SurfaceRequest?>
     val frames: Flow<Bitmap>
-    suspend fun show(lifecycleOwner: LifecycleOwner)
+    suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder)
 }
 
 class CameraXScanCamera @Inject constructor(
     @param:ApplicationContext private val context: Context,
-    @param:DefaultDispatcher private val defaultDispatcher: CoroutineDispatcher,
 ) : ScanCamera {
 
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
@@ -60,18 +69,41 @@ class CameraXScanCamera @Inject constructor(
 
     private val analysis = ImageAnalysis.Builder()
         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        .setResolutionSelector(
+            ResolutionSelector.Builder()
+                .setResolutionStrategy(
+                    ResolutionStrategy(ANALYSIS_SIZE, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)
+                )
+                .build()
+        )
         .build()
 
-    override val frames: Flow<Bitmap> = callbackFlow {
-        analysis.setAnalyzer(defaultDispatcher.asExecutor()) { image ->
-            image.use { trySend(it.toBitmap().rotated(it.imageInfo.rotationDegrees)) }
-        }
-        awaitClose { analysis.clearAnalyzer() }
-    }.conflate()
+    @Volatile
+    private var squareScanArea = true
 
-    override suspend fun show(lifecycleOwner: LifecycleOwner) {
+    override val frames: Flow<Bitmap> = callbackFlow {
+        val executor = Executors.newSingleThreadExecutor()
+        analysis.setAnalyzer(executor) { image ->
+            image.use { trySendBlocking(it.scanArea(squareScanArea)) }
+        }
+        awaitClose {
+            analysis.clearAnalyzer()
+            executor.shutdown()
+        }
+    }.buffer(Channel.RENDEZVOUS)
+
+    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) {
         val cameraProvider = ProcessCameraProvider.awaitInstance(context)
-        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, analysis)
+        squareScanArea = viewfinder.squareScanArea
+        val viewPort = ViewPort.Builder(Rational(viewfinder.width, viewfinder.height), viewfinder.rotation)
+            .setScaleType(ViewPort.FILL_CENTER)
+            .build()
+        val useCases = UseCaseGroup.Builder()
+            .addUseCase(preview)
+            .addUseCase(analysis)
+            .setViewPort(viewPort)
+            .build()
+        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, useCases)
         try {
             awaitCancellation()
         } finally {
@@ -79,7 +111,22 @@ class CameraXScanCamera @Inject constructor(
             _surfaceRequest.value = null
         }
     }
+
+    private companion object {
+        val ANALYSIS_SIZE = Size(1920, 1440)
+    }
 }
 
-private fun Bitmap.rotated(degrees: Int): Bitmap =
-    if (degrees == 0) this else Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(degrees.toFloat()) }, true)
+private fun ImageProxy.scanArea(square: Boolean): Bitmap {
+    val area = scanRect(cropRect, square)
+    val upright = Matrix().apply { postRotate(imageInfo.rotationDegrees.toFloat()) }
+    return Bitmap.createBitmap(toBitmap(), area.left, area.top, area.width(), area.height(), upright, true)
+}
+
+internal fun scanRect(visible: Rect, square: Boolean): Rect {
+    if (!square) return visible
+    val side = minOf(visible.width(), visible.height())
+    val left = visible.left + (visible.width() - side) / 2
+    val top = visible.top + (visible.height() - side) / 2
+    return Rect(left, top, left + side, top + side)
+}

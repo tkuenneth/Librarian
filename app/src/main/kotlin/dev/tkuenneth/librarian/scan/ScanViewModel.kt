@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -47,53 +48,74 @@ class ScanViewModel @Inject constructor(
 
     val surfaceRequest: StateFlow<SurfaceRequest?> = camera.surfaceRequest
 
-    private val found = MutableStateFlow<ScanState?>(null)
-    private var ignored: RecognizedRecord? = null
+    private val session = MutableStateFlow(Session())
 
     val state: StateFlow<ScanState> = modelStore.state.flatMapLatest { model ->
         when (model) {
             ModelState.Missing -> flowOf(ScanState.ModelMissing)
             is ModelState.Downloading -> flowOf(ScanState.ModelDownloading(model.fraction))
-            is ModelState.Ready -> found.flatMapLatest { overlay -> overlay?.let(::flowOf) ?: scan(model.path) }
+            is ModelState.Ready -> recognizer.ready.flatMapLatest { ready ->
+                if (ready) {
+                    session.flatMapLatest { current -> current.overlay?.let(::flowOf) ?: scan(current.ignored) }
+                } else {
+                    start(model.path)
+                }
+            }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScanState.Scanning)
 
-    suspend fun showCamera(lifecycleOwner: LifecycleOwner) = camera.show(lifecycleOwner)
+    suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) =
+        camera.show(lifecycleOwner, viewfinder)
 
     fun downloadModel() {
         viewModelScope.launch { modelStore.download() }
     }
 
     fun save() {
-        val new = found.value as? ScanState.New ?: return
+        val new = session.value.overlay as? ScanState.New ?: return
         viewModelScope.launch {
             records.save(new.record)
-            found.value = ScanState.Stored(new.record)
+            session.update { it.copy(overlay = ScanState.Stored(new.record)) }
         }
     }
 
-    fun resume() {
-        ignored = when (val overlay = found.value) {
-            is ScanState.Stored -> overlay.record
-            is ScanState.New -> overlay.record
-            else -> ignored
-        }
-        found.value = null
+    fun resume() = session.update { Session(ignored = (it.overlay as? ScanState.Found)?.record ?: it.ignored) }
+
+    fun feedbackGiven() = session.update {
+        it.copy(
+            overlay = when (val overlay = it.overlay) {
+                is ScanState.Stored -> overlay.copy(feedbackPending = false)
+                is ScanState.New -> overlay.copy(feedbackPending = false)
+                else -> overlay
+            }
+        )
     }
 
     override fun onCleared() = recognizer.close()
 
-    private fun scan(modelPath: String): Flow<ScanState> = flow<ScanState> {
+    private fun start(modelPath: String): Flow<ScanState> = flow<ScanState> {
+        emit(ScanState.ModelStarting)
+        recognizer.load(modelPath)
+    }.catch {
+        modelStore.refresh()
+        emit(ScanState.ModelStartFailed)
+    }
+
+    private fun scan(ignored: RecognizedRecord?): Flow<ScanState> = flow<ScanState> {
         emit(ScanState.Scanning)
         camera.frames.collect { frame ->
-            val record = recognizer.recognize(modelPath, frame)
+            val record = recognizer.recognize(frame)
             when {
-                record == null -> ignored = null
+                record == null -> if (ignored != null) session.update { it.copy(ignored = null) }
                 ignored?.matches(record) == true -> Unit
-                else -> found.value = if (records.contains(record)) ScanState.Stored(record) else ScanState.New(record)
+                records.contains(record) ->
+                    session.update { it.copy(overlay = ScanState.Stored(record, feedbackPending = true)) }
+                else -> session.update { it.copy(overlay = ScanState.New(record, feedbackPending = true)) }
             }
         }
     }.catch { emit(ScanState.Failed) }
+
+    private data class Session(val overlay: ScanState? = null, val ignored: RecognizedRecord? = null)
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

@@ -18,7 +18,6 @@ package dev.tkuenneth.librarian.scan
 
 import android.content.Context
 import android.graphics.Bitmap
-import androidx.core.graphics.scale
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -34,12 +33,17 @@ import java.io.ByteArrayOutputStream
 import java.util.concurrent.Executors
 import javax.inject.Inject
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
 interface RecordRecognizer {
-    suspend fun recognize(modelPath: String, frame: Bitmap): RecognizedRecord?
+    val ready: StateFlow<Boolean>
+    suspend fun load(modelPath: String)
+    suspend fun recognize(frame: Bitmap): RecognizedRecord?
     fun close()
 }
 
@@ -79,27 +83,33 @@ class GemmaRecordRecognizer @Inject constructor(
     private val executor = Executors.newSingleThreadExecutor()
     private val dispatcher = executor.asCoroutineDispatcher()
     private var engine: Engine? = null
+    private val _ready = MutableStateFlow(false)
+    override val ready: StateFlow<Boolean> = _ready.asStateFlow()
 
-    override suspend fun recognize(modelPath: String, frame: Bitmap): RecognizedRecord? = withContext(dispatcher) {
-        val loaded = engine ?: Engine(
-            EngineConfig(
-                modelPath = modelPath,
-                backend = Backend.GPU(),
-                visionBackend = Backend.GPU(),
-                cacheDir = context.cacheDir.path,
-            )
-        ).also {
-            it.initialize()
-            engine = it
+    override suspend fun load(modelPath: String) = withContext(dispatcher) {
+        if (engine == null) {
+            engine = Engine(
+                EngineConfig(
+                    modelPath = modelPath,
+                    backend = Backend.GPU(),
+                    visionBackend = Backend.GPU(),
+                    cacheDir = context.cacheDir.path,
+                )
+            ).also { it.initialize() }
         }
-        loaded.createConversation(conversationConfig).use { conversation ->
-            val reply = conversation.sendMessage(Contents.of(Content.ImageBytes(frame.toJpeg()), Content.Text(PROMPT)))
+        _ready.value = true
+    }
+
+    override suspend fun recognize(frame: Bitmap): RecognizedRecord? = withContext(dispatcher) {
+        checkNotNull(engine).createConversation(conversationConfig).use { conversation ->
+            val reply = conversation.sendMessage(Contents.of(Content.ImageBytes(frame.toPng()), Content.Text(PROMPT)))
             parseRecord(reply.toString())
         }
     }
 
     override fun close() {
         executor.execute {
+            _ready.value = false
             engine?.close()
             engine = null
         }
@@ -114,19 +124,11 @@ class GemmaRecordRecognizer @Inject constructor(
     }
 }
 
-private fun Bitmap.toJpeg(): ByteArray {
-    val longerSide = maxOf(width, height)
-    val scaled = if (longerSide > MAX_FRAME_SIDE) {
-        scale(width * MAX_FRAME_SIDE / longerSide, height * MAX_FRAME_SIDE / longerSide)
-    } else {
-        this
-    }
-    return ByteArrayOutputStream().also { scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, it) }.toByteArray()
-}
+internal fun Bitmap.toPng(): ByteArray =
+    ByteArrayOutputStream().also { compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }.toByteArray()
 
 private const val KIND_SINGLE = "Single"
-private const val MAX_FRAME_SIDE = 768
-private const val JPEG_QUALITY = 90
+private const val PNG_QUALITY = 100
 private const val PROMPT =
     "Look at the photo. If it shows the cover or the label of a vinyl record, read the artist and the " +
         "album or single title from it. Answer with one JSON object and nothing else. For a record: " +

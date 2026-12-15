@@ -18,7 +18,12 @@ package dev.tkuenneth.librarian
 
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.WindowAdaptiveInfo
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.res.painterResource
@@ -34,16 +39,20 @@ import dev.tkuenneth.librarian.navigation.Navigator
 import dev.tkuenneth.librarian.navigation.Scan
 import dev.tkuenneth.librarian.navigation.TopLevelDestination
 import dev.tkuenneth.librarian.scan.ScanRoute
+import androidx.window.core.layout.WindowSizeClass
 
 @Composable
 fun LibrarianApp() {
     val backStack = rememberNavBackStack(Scan)
     val navigator = remember(backStack) { Navigator(backStack, Scan) }
+    val navigationSuiteType = navigationSuiteType(currentWindowAdaptiveInfoV2())
     NavigationSuiteScaffold(
-        navigationSuiteItems = {
+        navigationSuiteType = navigationSuiteType,
+        navigationItems = {
             TopLevelDestination.entries.forEach { destination ->
                 val selected = navigator.current == destination.route
-                item(
+                NavigationSuiteItem(
+                    navigationSuiteType = navigationSuiteType,
                     selected = selected,
                     onClick = { navigator.select(destination.route) },
                     icon = {
@@ -69,5 +78,16 @@ fun LibrarianApp() {
                 entry<Library> { LibraryRoute() }
             },
         )
+    }
+}
+
+internal fun navigationSuiteType(adaptiveInfo: WindowAdaptiveInfo): NavigationSuiteType {
+    val window = adaptiveInfo.windowSizeClass
+    val wideAndLow = window.isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND) &&
+        !window.isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    return if (wideAndLow && !adaptiveInfo.windowPosture.isTabletop) {
+        NavigationSuiteType.WideNavigationRailCollapsed
+    } else {
+        NavigationSuiteScaffoldDefaults.navigationSuiteType(adaptiveInfo)
     }
 }

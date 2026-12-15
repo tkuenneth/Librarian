@@ -14,6 +14,7 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 - `./gradlew :app:assembleDebug` (builds the debug APK)
 - `./gradlew :app:testDebugUnitTest` (runs the tests)
 - `./gradlew :app:lintDebug` (runs lint)
+- `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the scan screen with its reference images)
 
 ## Release
 

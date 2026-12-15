@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,8 +47,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,11 +58,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -67,6 +79,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.window.core.layout.WindowSizeClass
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
@@ -86,10 +99,17 @@ fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
         hasCameraPermission = context.hasCameraPermission()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(lifecycleOwner, hasCameraPermission) {
-        if (hasCameraPermission) {
+    val rotation = LocalView.current.display.rotation
+    var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
+    val squareScanArea = currentWindowAdaptiveInfoV2().windowSizeClass
+        .isHeightAtLeastBreakpoint(WindowSizeClass.HEIGHT_DP_MEDIUM_LOWER_BOUND)
+    LaunchedEffect(lifecycleOwner, hasCameraPermission, viewfinderSize, rotation, squareScanArea) {
+        if (hasCameraPermission && viewfinderSize != IntSize.Zero) {
             try {
-                viewModel.showCamera(lifecycleOwner)
+                viewModel.showCamera(
+                    lifecycleOwner,
+                    Viewfinder(viewfinderSize.width, viewfinderSize.height, rotation, squareScanArea),
+                )
             } catch (_: SecurityException) {
                 hasCameraPermission = false
             }
@@ -97,13 +117,23 @@ fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
     }
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    val feedbackPending = (state as? ScanState.Found)?.feedbackPending == true
+    SideEffect(feedbackPending) {
+        if (feedbackPending) {
+            haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+            viewModel.feedbackGiven()
+        }
+    }
     ScanScreen(
         hasCameraPermission = hasCameraPermission,
         cameraPermanentlyDenied = cameraPermanentlyDenied,
+        squareScanArea = squareScanArea,
         surfaceRequest = surfaceRequest,
         state = state,
         onRequestCameraPermission = { permissionRequest.launch(Manifest.permission.CAMERA) },
         onOpenSettings = { context.openAppSettings() },
+        onViewfinderSize = { viewfinderSize = it },
         onDownloadModel = viewModel::downloadModel,
         onSave = viewModel::save,
         onResume = viewModel::resume,
@@ -114,19 +144,44 @@ fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
 fun ScanScreen(
     hasCameraPermission: Boolean,
     cameraPermanentlyDenied: Boolean,
+    squareScanArea: Boolean,
     surfaceRequest: SurfaceRequest?,
     state: ScanState,
     onRequestCameraPermission: () -> Unit,
     onOpenSettings: () -> Unit,
+    onViewfinderSize: (IntSize) -> Unit,
     onDownloadModel: () -> Unit,
     onSave: () -> Unit,
     onResume: () -> Unit,
 ) {
     val margin = screenMargin()
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onSizeChanged(onViewfinderSize)
+    ) {
         if (hasCameraPermission) {
             surfaceRequest?.let { request ->
                 CameraXViewfinder(surfaceRequest = request, modifier = Modifier.fillMaxSize())
+            }
+            if (squareScanArea) {
+                val scrim = MaterialTheme.colorScheme.scrim.copy(alpha = SCRIM_ALPHA)
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .testTag(SCAN_AREA_SCRIM_TAG)
+                        .drawBehind {
+                            val side = size.minDimension
+                            val band = Size((size.width - side) / 2, (size.height - side) / 2)
+                            if (band.height > 0) {
+                                drawRect(scrim, size = Size(size.width, band.height))
+                                drawRect(scrim, Offset(0f, band.height + side), Size(size.width, band.height))
+                            } else {
+                                drawRect(scrim, size = Size(band.width, size.height))
+                                drawRect(scrim, Offset(band.width + side, 0f), Size(band.width, size.height))
+                            }
+                        }
+                )
             }
             val overlayModifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -136,7 +191,10 @@ fun ScanScreen(
             when (state) {
                 ScanState.Scanning -> Unit
                 ScanState.ModelMissing -> ModelMissingCard(onDownloadModel, overlayModifier)
-                is ScanState.ModelDownloading -> ModelDownloadingCard(state.fraction, overlayModifier)
+                is ScanState.ModelDownloading ->
+                    ProgressCard(stringResource(R.string.model_downloading), state.fraction, overlayModifier)
+                ScanState.ModelStarting -> ProgressCard(stringResource(R.string.model_starting), null, overlayModifier)
+                ScanState.ModelStartFailed -> MessageCard(stringResource(R.string.model_start_failed), overlayModifier)
                 is ScanState.Stored -> StoredRecordCard(state.record, onResume, overlayModifier)
                 is ScanState.New -> NewRecordCard(state.record, onSave, onResume, overlayModifier)
                 ScanState.Failed -> MessageCard(stringResource(R.string.model_failed), overlayModifier)
@@ -200,10 +258,10 @@ private fun ModelMissingCard(onDownloadModel: () -> Unit, modifier: Modifier = M
 }
 
 @Composable
-private fun ModelDownloadingCard(fraction: Float?, modifier: Modifier = Modifier) {
+private fun ProgressCard(message: String, fraction: Float?, modifier: Modifier = Modifier) {
     Card(modifier = modifier) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text(text = stringResource(R.string.model_downloading), style = MaterialTheme.typography.bodyLarge)
+            Text(text = message, style = MaterialTheme.typography.bodyLarge)
             if (fraction == null) {
                 LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             } else {
@@ -298,5 +356,7 @@ private fun Context.openAppSettings() {
 }
 
 private const val PACKAGE_SCHEME = "package"
+private const val SCRIM_ALPHA = 0.32f
+internal const val SCAN_AREA_SCRIM_TAG = "scanAreaScrim"
 private val StoredLight = Color(0xFF2E7D32)
 private val StoredDark = Color(0xFF81C995)

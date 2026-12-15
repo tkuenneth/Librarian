@@ -1,0 +1,133 @@
+/*
+ * Copyright 2026 Thomas Künneth
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package dev.tkuenneth.librarian.scan
+
+import android.graphics.Bitmap
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import dev.tkuenneth.librarian.LibrarianTheme
+import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.testsupport.FakeModelStore
+import dev.tkuenneth.librarian.testsupport.FakeRecordRecognizer
+import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
+import dev.tkuenneth.librarian.testsupport.FakeScanCamera
+import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
+import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
+import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+class ScanRouteTest {
+
+    @get:Rule
+    val composeTestRule = createComposeRule()
+
+    private val application = ApplicationProvider.getApplicationContext<android.app.Application>()
+    private val camera = FakeScanCamera()
+    private val modelStore = FakeModelStore().apply { state.value = ModelState.Ready(MODEL_PATH) }
+    private val recognizer = FakeRecordRecognizer()
+    private val repository = FakeRecordRepository()
+    private val performed = mutableListOf<HapticFeedbackType>()
+    private val haptics = object : HapticFeedback {
+        override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+            performed += hapticFeedbackType
+        }
+    }
+
+    private fun showRoute() {
+        shadowOf(application).grantPermissions(android.Manifest.permission.CAMERA)
+        val viewModel = ScanViewModel(camera, modelStore, recognizer, repository)
+        composeTestRule.setContent {
+            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
+                LibrarianTheme { ScanRoute(viewModel) }
+            }
+        }
+        composeTestRule.waitForIdle()
+    }
+
+    private fun see(frame: Bitmap = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)) {
+        composeTestRule.runOnIdle { runBlocking { camera.frames.emit(frame) } }
+        composeTestRule.waitForIdle()
+    }
+
+    @Test
+    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
+    fun inATallWindow_theScanAreaIsTheDimmedSquare() {
+        showRoute()
+        val viewfinder = camera.viewfinders.last()
+        assertTrue(viewfinder.squareScanArea)
+        assertTrue(viewfinder.width > 0 && viewfinder.height > 0)
+        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = PHONE_ON_ITS_SIDE_WINDOW)
+    fun inALowWindow_theScanAreaIsTheWholePreview() {
+        showRoute()
+        assertFalse(camera.viewfinders.last().squareScanArea)
+        composeTestRule.onNodeWithTag(SCAN_AREA_SCRIM_TAG).assertDoesNotExist()
+    }
+
+    @Test
+    fun whileNothingIsRecognized_thereIsNoFeedback() {
+        showRoute()
+        see()
+        assertTrue(performed.isEmpty())
+    }
+
+    @Test
+    fun aRecognizedRecord_isShownAndConfirmedOnce() {
+        recognizer.recognized = NIGHT_FERRY
+        showRoute()
+        see()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
+        composeTestRule.onNodeWithText(application.getString(R.string.record_new)).assertIsDisplayed()
+        assertEquals(listOf(HapticFeedbackType.Confirm), performed)
+    }
+
+    @Test
+    fun savingTheRecord_givesNoSecondFeedback() {
+        recognizer.recognized = NIGHT_FERRY
+        showRoute()
+        see()
+        composeTestRule.onNodeWithText(application.getString(R.string.save)).performClick()
+        composeTestRule.onNodeWithText(application.getString(R.string.record_stored)).assertIsDisplayed()
+        assertEquals(listOf(HapticFeedbackType.Confirm), performed)
+    }
+
+    private companion object {
+        const val FRAME_SIZE = 2
+        const val MODEL_PATH = "/models/gemma.litertlm"
+    }
+}

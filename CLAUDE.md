@@ -10,6 +10,15 @@ file carries everything a session needs. It is the only place for working rules 
 - **Scan** shows a permanent camera preview. The newest frame goes to a **local** model whenever the
   model is free; it reads artist, album and LP or Single from a vinyl record. No frame leaves the
   device.
+- In a window of at least medium height the scan area is a square in the middle of the preview, as
+  wide as the preview's shorter side, with the rest dimmed. In a compact-height window (a phone on
+  its side) the whole preview is the scan area. The model gets exactly that area, cropped from the
+  camera frame by proportion, upright, unscaled and without lossy compression.
+- The model is loaded as soon as Scan shows and the file is there; meanwhile a card with a progress
+  bar says so (Material 3: a progress indicator for waits over 5 seconds). No frame is taken before
+  the model is loaded.
+- A recognized record gives one haptic confirmation (`HapticFeedbackType.Confirm`, the route Google's
+  haptics guide recommends). The pending feedback is part of the state and cleared once given.
 - A recognized record is looked up in the library. Stored: a green checkmark, tap to continue. New: a
   red x with *Save* and *Dismiss*. While either shows, no frame goes to the model; the preview keeps
   running. A record that was dismissed or continued is ignored until something else or nothing is in
@@ -26,20 +35,27 @@ file carries everything a session needs. It is the only place for working rules 
 
 - Kotlin, Jetpack Compose, one `:app` module, package `dev.tkuenneth.librarian`, min SDK 33.
 - **Material 3 Expressive**: `MaterialExpressiveTheme` with dynamic colour (`LibrarianTheme.kt`).
-- **Material 3 Adaptive**: `NavigationSuiteScaffold` chooses bar or rail (`LibrarianApp.kt`).
+- **Material 3 Adaptive**: `NavigationSuiteScaffold` with `NavigationSuiteItem`s. Google's default
+  type is used except in a wide, compact-height window that is not in tabletop posture, which gets
+  the collapsed rail (Thomas wants the rail on a phone on its side); `navigationSuiteType` in
+  `LibrarianApp.kt`, overridden the way Google's adaptive navigation guide documents.
 - **Navigation 3**: routes are `@Serializable` `NavKey`s (`navigation/Routes.kt`), the back stack comes
   from `rememberNavBackStack`, and `Navigator` keeps at most one destination above the start route, so
   Back always leaves the app through Scan.
 - **CameraX** with `CameraXViewfinder` (never `PreviewView` in an `AndroidView`). `ScanCamera` is the
-  seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests.
+  seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests. Preview and analysis share one
+  `ViewPort`, so the analysis frame's `cropRect` is what the preview shows; a frame is only converted
+  when the model is free for it. `CameraXScanCameraTest` proves this with the emulator's camera,
+  because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
   thread, a fresh conversation per frame, and the answer parsed from JSON by `parseRecord`.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
 - **Room 3** with KSP holds the records (`data/`); its schema is exported to `app/schemas`.
   `RecordRepository` is the seam; the Room implementation is tested on an emulator
   (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
-- `ScanViewModel.state` is one flow of `ScanState`; it scans only while it is collected, the model is
-  ready and no overlay shows.
+- `ScanViewModel.state` is one flow of `ScanState`, derived from the model file's state, the
+  recognizer's `ready` flow and one `MutableStateFlow` holding what the session set (the shown record
+  and the ignored one). It scans only while it is collected, the model is loaded and no record shows.
 - **Hilt** for injection. `ScanModule` and `DataModule` bind the seams; tests replace them with
   `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
 - Two dependency constraints exist only for R8 (Guava for CameraX, WorkManager for LiteRT-LM); the
@@ -53,7 +69,10 @@ file carries everything a session needs. It is the only place for working rules 
 
 - `./gradlew :app:testDebugUnitTest` (all JVM tests, Robolectric included)
 - `./gradlew :app:lintDebug`
-- `ANDROID_SERIAL=<emulator> ./gradlew :app:connectedDebugAndroidTest` (the Room tests, emulator only)
+- `ANDROID_SERIAL=<emulator> ./gradlew :app:connectedDebugAndroidTest` (the Room and camera tests,
+  emulator only)
+- `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the scan screen with its reference
+  images; `:app:updateDebugScreenshotTestDefaultTestSuite` rewrites them after an intended change)
 - `./gradlew :app:assembleDebug`
 - `ANDROID_SERIAL=<serial> ./gradlew :app:installDebug` (always name the device)
 

@@ -54,9 +54,5 @@ object DataModule {
     @IoDispatcher
     fun ioDispatcher(): CoroutineDispatcher = Dispatchers.IO
 
-    @Provides
-    @DefaultDispatcher
-    fun defaultDispatcher(): CoroutineDispatcher = Dispatchers.Default
-
     private const val DATABASE_NAME = "librarian.db"
 }
