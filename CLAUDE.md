@@ -62,6 +62,14 @@ file carries everything a session needs. It is the only place for working rules 
   is written only once a release contains the previous schema.
   `RecordRepository` is the seam; the Room implementation is tested on an emulator
   (`RoomRecordRepositoryTest`), as Google's Room testing page asks.
+- **Backup** (Thomas: vital) is Android's Auto Backup on every supported version. The model's folder
+  (external files) is excluded, because more than 25 MB stops the whole cloud backup.
+  `LibrarianBackupAgent` always backs up the database, preferences and every other file, then the
+  covers, newest first, as far as the quota reaches; a device-to-device transfer takes all covers. New
+  files are included by themselves as long as they are in internal storage; large files that can be
+  fetched again belong in external files or the cache. The agent also runs without our `Application`
+  (Android 13 to 15), so it uses no injection. `scripts/test_backup.sh` proves backup, uninstall,
+  reinstall and restore on an emulator; run it after any change to storage and before a release.
 - `ScanViewModel.state` is one flow of `ScanState`, derived from the model file's state, the
   recognizer's `ready` flow and one `MutableStateFlow` holding what the last press led to
   (working, a record, no record, an error), or nothing.

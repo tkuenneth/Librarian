@@ -26,6 +26,7 @@ android {
         versionCode = providers.gradleProperty("release.versionCode").map(String::toInt).getOrElse(1)
         versionName = providers.gradleProperty("release.versionName").getOrElse("0.0.1")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunnerArguments["notAnnotation"] = "dev.tkuenneth.librarian.backup.BackupRoundTrip"
     }
 
     buildTypes {

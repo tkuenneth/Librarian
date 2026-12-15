@@ -47,8 +47,9 @@ class CoverStore @Inject constructor(
     }
 
     private companion object {
-        const val COVER_FOLDER = "covers"
         const val COVER_EXTENSION = ".jpg"
         const val COVER_QUALITY = 90
     }
 }
+
+internal const val COVER_FOLDER = "covers"

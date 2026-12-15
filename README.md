@@ -15,6 +15,7 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 - `./gradlew :app:testDebugUnitTest` (runs the tests)
 - `./gradlew :app:lintDebug` (runs lint)
 - `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the scan screen with its reference images)
+- `ANDROID_SERIAL=<emulator> scripts/test_backup.sh` (backs up, reinstalls and restores the app on an emulator)
 
 ## Release
 
