@@ -44,13 +44,14 @@ class LibraryViewModelTest {
     private val repository = FakeRecordRepository()
 
     @Test
-    fun savedRecords_arePublishedAsTheyArrive() = runTest {
+    fun savedRecords_arePublishedByBandAsTheyArrive() = runTest {
         val viewModel = LibraryViewModel(repository, LibrarySelection())
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.records.collect() }
-        assertTrue(viewModel.records.value.isEmpty())
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bands.collect() }
+        assertTrue(viewModel.bands.value.isEmpty())
         repository.save(NIGHT_FERRY)
+        assertEquals(listOf(NIGHT_FERRY.artist), viewModel.bands.value.map { it.band })
         repository.save(GLASS_HARBOUR)
-        assertEquals(listOf(GLASS_HARBOUR, NIGHT_FERRY), viewModel.records.value.map { it.record })
+        assertEquals(listOf(NIGHT_FERRY.artist, GLASS_HARBOUR.artist), viewModel.bands.value.map { it.band })
     }
 
     @Test

@@ -19,3 +19,6 @@ package dev.tkuenneth.librarian.testsupport
 const val UPRIGHT_PHONE_WINDOW = "w400dp-h800dp"
 const val PHONE_ON_ITS_SIDE_WINDOW = "w800dp-h400dp"
 const val EXPANDED_WINDOW = "w900dp-h400dp"
+const val TALL_COMPACT_WINDOW = "w400dp-h1200dp"
+const val TALL_EXPANDED_WINDOW = "w900dp-h1200dp"
+const val DENSE_SCREEN = "-xxhdpi"

@@ -33,8 +33,12 @@ file carries everything a session needs. It is the only place for working rules 
 - The cover is cropped, not straightened: Gemma 4 E2B places upright boxes well, but not the corners of
   a slanted sleeve (tried with several wordings on the Pixel). Thomas turned OpenCV down.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
-- **Library** lists the saved records, newest first, each with its cover (shown with Coil, whose
-  memory cache `LibrarianApplication` empties in the background, as Google's bitmap guide asks). A long
+- **Library** is a lazy column with one section per band: its name, then its covers in a `FlexBox`
+  that wraps as many as fit (Google: for wrapping, `FlexBox` instead of `FlowRow`). Bands and albums
+  are in alphabetical order (`byBand`). Covers are shown with Coil, whose memory cache
+  `LibrarianApplication` empties in the background, as Google's bitmap guide asks. A cover is 150 dp
+  in a compact window (TKMiniMusic's width, two fit on an upright phone) and 200 dp from medium up,
+  but never more than the saved 512 pixels. A selected one gets the ring TKMiniMusic draws. A long
   press selects a record; while anything is selected a tap toggles. Leaving the Library clears the
   selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
 - The focus is vinyl; CDs come later.
@@ -114,7 +118,7 @@ file carries everything a session needs. It is the only place for working rules 
   his phone installs from there.
 - The tag is the version name and the workflow's run number is the version code, passed in as
   `release.versionName` and `release.versionCode`. The numbers in `app/build.gradle.kts` are only
-  the fallback for local builds and are not bumped for a release.
+  the fallback for local builds; they and the README's tag command are bumped when Thomas asks.
 - **Only Thomas decides when a tag is pushed.** Claude tags and pushes one only when he asks for a
   release in that request.
 - The release build is minified. After a change to dependencies, navigation keys or anything else

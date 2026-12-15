@@ -21,10 +21,10 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.data.RecordRepository
-import dev.tkuenneth.librarian.record.StoredRecord
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
@@ -33,7 +33,8 @@ class LibraryViewModel @Inject constructor(
     private val selection: LibrarySelection,
 ) : ViewModel() {
 
-    val records: StateFlow<List<StoredRecord>> = repository.records
+    val bands: StateFlow<List<BandSection>> = repository.records
+        .map { it.byBand() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
 
     val selectedIds: StateFlow<Set<Long>> = selection.selectedIds
