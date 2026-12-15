@@ -74,7 +74,7 @@ fun LibrarianApp() {
                 rememberViewModelStoreNavEntryDecorator(),
             ),
             entryProvider = entryProvider {
-                entry<Scan> { ScanRoute() }
+                entry<Scan> { ScanRoute(onShowInLibrary = { navigator.select(Library) }) }
                 entry<Library> { LibraryRoute() }
             },
         )

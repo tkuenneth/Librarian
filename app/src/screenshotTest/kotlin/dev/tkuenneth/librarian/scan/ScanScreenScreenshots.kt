@@ -48,6 +48,7 @@ private fun Scan(state: ScanState, squareScanArea: Boolean = true) {
             onDownloadModel = {},
             onSave = {},
             onResume = {},
+            onShowInLibrary = {},
         )
     }
 }
@@ -86,6 +87,11 @@ fun StoredRecord() = Scan(ScanState.Stored(record))
 @Phone
 @Composable
 fun NewRecordWithCover() = Scan(ScanState.New(record, cover = cover()))
+
+@PreviewTest
+@Phone
+@Composable
+fun StoredRecordWithCover() = Scan(ScanState.Stored(record, cover = cover()))
 
 private fun cover() = Bitmap.createBitmap(COVER_SIDE, COVER_SIDE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.DKGRAY) }
 

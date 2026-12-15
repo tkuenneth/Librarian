@@ -19,16 +19,20 @@ file carries everything a session needs. It is the only place for working rules 
   the model is loaded.
 - A recognized record gives one haptic confirmation (`HapticFeedbackType.Confirm`, the route Google's
   haptics guide recommends). The pending feedback is part of the state and cleared once given.
-- A recognized record is looked up in the library. Stored: a green checkmark, tap to continue. New: a
-  red x with *Save* and *Dismiss*. While either shows, no frame goes to the model; the preview keeps
-  running. A record that was dismissed or continued is ignored until something else or nothing is in
-  view.
+- A recognized record is looked up in the library and shown in a Material `AlertDialog`: the cover
+  and artist and album as its content. New: *Dismiss* and *Save*. Stored: *Dismiss* and *Show in
+  library*, which switches to the Library, selects the record and scrolls to it. Every button closes
+  the dialog. While it shows, no frame goes to the model; the preview keeps running. A record that
+  was saved or dismissed is ignored until something else or nothing is in view. Thomas rejected
+  three hand-built card layouts before this: use the standard component.
 - The model also reports where the cover is (`box_2d`, `[y1, x1, y2, x2]` on a 1000x1000 grid, the
-  format Google's Gemma image guide documents). The app crops the frame to it, shows the cover on the
-  cards, and *Save* stores it as a JPEG file in the app's storage with the record. An answer without
+  format Google's Gemma image guide documents). The app crops the frame to it, shows the cover in the
+  dialog, and *Save* stores it as a JPEG file in the app's storage with the record. An answer without
   a usable box is still a record, without a picture.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
-- **Library** lists the saved records, newest first, each with its cover (shown with Coil).
+- **Library** lists the saved records, newest first, each with its cover (shown with Coil). A long
+  press selects a record; while anything is selected a tap toggles. Leaving the Library clears the
+  selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
 - The focus is vinyl; CDs come later.
 - The model is **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.48 GB, Apache 2.0) run with **LiteRT-LM**
   on the GPU. The app downloads it once from Google's `litert-community` page on Hugging Face with

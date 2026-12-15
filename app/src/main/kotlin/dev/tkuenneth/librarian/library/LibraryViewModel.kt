@@ -19,6 +19,7 @@ package dev.tkuenneth.librarian.library
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.record.StoredRecord
 import javax.inject.Inject
@@ -27,10 +28,23 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 
 @HiltViewModel
-class LibraryViewModel @Inject constructor(repository: RecordRepository) : ViewModel() {
+class LibraryViewModel @Inject constructor(
+    repository: RecordRepository,
+    private val selection: LibrarySelection,
+) : ViewModel() {
 
     val records: StateFlow<List<StoredRecord>> = repository.records
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+
+    val selectedIds: StateFlow<Set<Long>> = selection.selectedIds
+
+    val revealId: StateFlow<Long?> = selection.revealId
+
+    fun toggleSelection(id: Long) = selection.toggle(id)
+
+    fun revealed() = selection.revealed()
+
+    override fun onCleared() = selection.clear()
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L

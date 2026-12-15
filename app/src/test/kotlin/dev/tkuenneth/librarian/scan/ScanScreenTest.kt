@@ -18,6 +18,7 @@ package dev.tkuenneth.librarian.scan
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -43,7 +44,7 @@ class ScanScreenTest {
     private val downloadModel = context.getString(R.string.download_model)
     private val save = context.getString(R.string.save)
     private val dismiss = context.getString(R.string.dismiss)
-    private val stored = context.getString(R.string.record_stored)
+    private val showInLibrary = context.getString(R.string.show_in_library)
     private val events = mutableListOf<String>()
 
     private fun show(
@@ -66,6 +67,7 @@ class ScanScreenTest {
                     onDownloadModel = { events += DOWNLOAD },
                     onSave = { events += SAVE },
                     onResume = { events += RESUME },
+                    onShowInLibrary = { events += SHOW },
                 )
             }
         }
@@ -74,7 +76,7 @@ class ScanScreenTest {
     private fun assertRecordShown() {
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
         composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(NIGHT_FERRY.kind.label)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(NIGHT_FERRY.kind.label)).assertDoesNotExist()
     }
 
     @Test
@@ -153,7 +155,7 @@ class ScanScreenTest {
     fun aNewRecord_canBeSaved() {
         show(ScanState.New(NIGHT_FERRY))
         assertRecordShown()
-        composeTestRule.onNodeWithText(context.getString(R.string.record_new)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(showInLibrary).assertDoesNotExist()
         composeTestRule.onNodeWithText(save).performClick()
         assertEquals(listOf(SAVE), events)
     }
@@ -166,13 +168,31 @@ class ScanScreenTest {
     }
 
     @Test
-    fun aStoredRecord_isConfirmedWithoutSaveAndContinuesOnATap() {
+    fun aStoredRecord_canBeShownInTheLibraryButNotSaved() {
         show(ScanState.Stored(NIGHT_FERRY))
         assertRecordShown()
         composeTestRule.onNodeWithText(save).assertDoesNotExist()
-        composeTestRule.onNodeWithText(dismiss).assertDoesNotExist()
-        composeTestRule.onNodeWithText(stored).performClick()
+        composeTestRule.onNodeWithText(showInLibrary).performClick()
+        assertEquals(listOf(SHOW), events)
+    }
+
+    @Test
+    fun aStoredRecord_canBeDismissed() {
+        show(ScanState.Stored(NIGHT_FERRY))
+        composeTestRule.onNodeWithText(dismiss).performClick()
         assertEquals(listOf(RESUME), events)
+    }
+
+    @Test
+    fun aRecord_isShownInADialog() {
+        show(ScanState.New(NIGHT_FERRY))
+        composeTestRule.onNode(isDialog()).assertIsDisplayed()
+    }
+
+    @Test
+    fun whileScanning_thereIsNoDialog() {
+        show(ScanState.Scanning)
+        composeTestRule.onNode(isDialog()).assertDoesNotExist()
     }
 
     @Test
@@ -183,6 +203,7 @@ class ScanScreenTest {
 
     private companion object {
         const val HALF = 0.5f
+        const val SHOW = "show"
         const val PERMISSION = "permission"
         const val SETTINGS = "settings"
         const val DOWNLOAD = "download"

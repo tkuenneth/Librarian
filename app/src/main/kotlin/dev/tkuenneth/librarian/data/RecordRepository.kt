@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.map
 interface RecordRepository {
     val records: Flow<List<StoredRecord>>
     suspend fun contains(record: RecognizedRecord): Boolean
+    suspend fun idOf(record: RecognizedRecord): Long?
     suspend fun save(record: RecognizedRecord, cover: Bitmap? = null)
 }
 
@@ -38,8 +39,10 @@ class RoomRecordRepository @Inject constructor(
         entities.map { StoredRecord(it.id, RecognizedRecord(it.artist, it.album, it.kind), it.cover?.let(covers::file)) }
     }
 
-    override suspend fun contains(record: RecognizedRecord): Boolean =
-        dao.exists(record.artistKey, record.albumKey, record.kind)
+    override suspend fun contains(record: RecognizedRecord): Boolean = idOf(record) != null
+
+    override suspend fun idOf(record: RecognizedRecord): Long? =
+        dao.idOf(record.artistKey, record.albumKey, record.kind)
 
     override suspend fun save(record: RecognizedRecord, cover: Bitmap?) {
         val coverName = cover?.let { covers.save(it) }

@@ -29,10 +29,8 @@ interface RecordDao {
     @Query("SELECT * FROM records ORDER BY id DESC")
     fun observeAll(): Flow<List<RecordEntity>>
 
-    @Query(
-        "SELECT EXISTS(SELECT 1 FROM records WHERE artist_key = :artistKey AND album_key = :albumKey AND kind = :kind)"
-    )
-    suspend fun exists(artistKey: String, albumKey: String, kind: RecordKind): Boolean
+    @Query("SELECT id FROM records WHERE artist_key = :artistKey AND album_key = :albumKey AND kind = :kind")
+    suspend fun idOf(artistKey: String, albumKey: String, kind: RecordKind): Long?
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(record: RecordEntity): Long

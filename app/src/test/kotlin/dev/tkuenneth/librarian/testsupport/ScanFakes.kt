@@ -97,7 +97,10 @@ class FakeModelStore @Inject constructor() : ModelStore {
 class FakeRecordRepository @Inject constructor() : RecordRepository {
     override val records = MutableStateFlow<List<StoredRecord>>(emptyList())
 
-    override suspend fun contains(record: RecognizedRecord): Boolean = records.value.any { it.record.matches(record) }
+    override suspend fun contains(record: RecognizedRecord): Boolean = idOf(record) != null
+
+    override suspend fun idOf(record: RecognizedRecord): Long? =
+        records.value.firstOrNull { it.record.matches(record) }?.id
 
     val covers = mutableMapOf<RecognizedRecord, Bitmap?>()
 

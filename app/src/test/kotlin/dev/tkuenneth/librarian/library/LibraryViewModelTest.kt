@@ -16,6 +16,7 @@
 
 package dev.tkuenneth.librarian.library
 
+import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
 import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.MainDispatcherRule
@@ -26,6 +27,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -43,11 +45,35 @@ class LibraryViewModelTest {
 
     @Test
     fun savedRecords_arePublishedAsTheyArrive() = runTest {
-        val viewModel = LibraryViewModel(repository)
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.records.collect() }
         assertTrue(viewModel.records.value.isEmpty())
         repository.save(NIGHT_FERRY)
         repository.save(GLASS_HARBOUR)
         assertEquals(listOf(GLASS_HARBOUR, NIGHT_FERRY), viewModel.records.value.map { it.record })
+    }
+
+    @Test
+    fun togglingARecord_selectsAndDeselectsIt() {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(RECORD_ID)
+        assertEquals(setOf(RECORD_ID), viewModel.selectedIds.value)
+        viewModel.toggleSelection(RECORD_ID)
+        assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    @Test
+    fun aRecordToShow_isSelectedAndRevealedOnce() {
+        val selection = LibrarySelection()
+        val viewModel = LibraryViewModel(repository, selection)
+        selection.show(RECORD_ID)
+        assertEquals(RECORD_ID, viewModel.revealId.value)
+        viewModel.revealed()
+        assertNull(viewModel.revealId.value)
+        assertEquals(setOf(RECORD_ID), viewModel.selectedIds.value)
+    }
+
+    private companion object {
+        const val RECORD_ID = 7L
     }
 }

@@ -27,12 +27,14 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.SegmentedListItem
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,11 +54,25 @@ import dev.tkuenneth.librarian.screenMargin
 @Composable
 fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
     val records by viewModel.records.collectAsStateWithLifecycle()
-    LibraryScreen(records)
+    val selectedIds by viewModel.selectedIds.collectAsStateWithLifecycle()
+    val revealId by viewModel.revealId.collectAsStateWithLifecycle()
+    LibraryScreen(
+        records = records,
+        selectedIds = selectedIds,
+        revealId = revealId,
+        onToggleSelection = viewModel::toggleSelection,
+        onRevealed = viewModel::revealed,
+    )
 }
 
 @Composable
-fun LibraryScreen(records: List<StoredRecord>) {
+fun LibraryScreen(
+    records: List<StoredRecord>,
+    selectedIds: Set<Long>,
+    revealId: Long?,
+    onToggleSelection: (Long) -> Unit,
+    onRevealed: () -> Unit,
+) {
     Surface(modifier = Modifier.fillMaxSize()) {
         val margin = screenMargin()
         if (records.isEmpty()) {
@@ -74,7 +90,16 @@ fun LibraryScreen(records: List<StoredRecord>) {
                 )
             }
         } else {
+            val listState = rememberLazyListState()
+            LaunchedEffect(revealId, records) {
+                val index = records.indexOfFirst { it.id == revealId }
+                if (index >= 0) {
+                    listState.animateScrollToItem(index)
+                    onRevealed()
+                }
+            }
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = margin),
@@ -87,6 +112,9 @@ fun LibraryScreen(records: List<StoredRecord>) {
                     contentType = { _, _ -> RECORD_CONTENT_TYPE },
                 ) { index, stored ->
                     SegmentedListItem(
+                        selected = stored.id in selectedIds,
+                        onClick = { if (selectedIds.isNotEmpty()) onToggleSelection(stored.id) },
+                        onLongClick = { onToggleSelection(stored.id) },
                         shapes = ListItemDefaults.segmentedShapes(index, records.size),
                         leadingContent = stored.cover?.let { cover ->
                             {

@@ -21,6 +21,7 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import javax.inject.Inject
@@ -44,6 +45,7 @@ class ScanViewModel @Inject constructor(
     private val modelStore: ModelStore,
     private val recognizer: RecordRecognizer,
     private val records: RecordRepository,
+    private val librarySelection: LibrarySelection,
 ) : ViewModel() {
 
     val surfaceRequest: StateFlow<SurfaceRequest?> = camera.surfaceRequest
@@ -75,7 +77,15 @@ class ScanViewModel @Inject constructor(
         val new = session.value.overlay as? ScanState.New ?: return
         viewModelScope.launch {
             records.save(new.record, new.cover)
-            session.update { it.copy(overlay = ScanState.Stored(new.record, cover = new.cover)) }
+            session.update { Session(ignored = new.record) }
+        }
+    }
+
+    fun showInLibrary() {
+        val stored = session.value.overlay as? ScanState.Stored ?: return
+        viewModelScope.launch {
+            records.idOf(stored.record)?.let(librarySelection::show)
+            resume()
         }
     }
 

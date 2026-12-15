@@ -20,16 +20,25 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import dev.tkuenneth.librarian.data.RecordRepository
+import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
 import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
+import javax.inject.Inject
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,6 +55,12 @@ class LibrarianAppTest {
 
     @get:Rule(order = 1)
     val composeTestRule = createAndroidComposeRule<MainActivity>()
+
+    @Inject
+    lateinit var repository: RecordRepository
+
+    @Before
+    fun inject() = hiltRule.inject()
 
     private val scan get() = composeTestRule.activity.getString(R.string.scan)
     private val library get() = composeTestRule.activity.getString(R.string.library)
@@ -71,6 +86,20 @@ class LibrarianAppTest {
         val scanBounds = composeTestRule.onNodeWithText(scan).getUnclippedBoundsInRoot()
         val libraryBounds = composeTestRule.onNodeWithText(library).getUnclippedBoundsInRoot()
         assertTrue(libraryBounds.top >= scanBounds.bottom)
+    }
+
+    @Test
+    fun aSelectionInTheLibrary_survivesARecreationAndEndsWhenTheLibraryIsLeft() {
+        runBlocking { repository.save(NIGHT_FERRY) }
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).performTouchInput { longClick() }
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+        composeTestRule.onNodeWithText(scan).performClick()
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
     }
 
     @Test

@@ -17,6 +17,7 @@
 package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
+import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.FakeModelStore
 import dev.tkuenneth.librarian.testsupport.FakeRecordRecognizer
@@ -50,7 +51,8 @@ class ScanViewModelTest {
     private val modelStore = FakeModelStore()
     private val recognizer = FakeRecordRecognizer()
     private val repository = FakeRecordRepository()
-    private val viewModel = ScanViewModel(camera, modelStore, recognizer, repository)
+    private val selection = LibrarySelection()
+    private val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
     private val frame = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)
 
     private fun TestScope.observe() {
@@ -160,13 +162,43 @@ class ScanViewModelTest {
     }
 
     @Test
-    fun saving_storesTheRecordAndConfirmsIt() = runTest {
+    fun saving_storesTheRecordClosesTheDialogAndScansAgain() = runTest {
         observeWithModel()
         show(NIGHT_FERRY)
         viewModel.save()
         assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
-        assertEquals(ScanState.Stored(NIGHT_FERRY), viewModel.state.value)
-        assertEquals(0, camera.frames.subscriptionCount.value)
+        assertEquals(ScanState.Scanning, viewModel.state.value)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun theRecordJustSaved_isNotOfferedAgainWhileItStaysInView() = runTest {
+        observeWithModel()
+        show(NIGHT_FERRY)
+        viewModel.save()
+        show(NIGHT_FERRY)
+        assertEquals(ScanState.Scanning, viewModel.state.value)
+    }
+
+    @Test
+    fun showingAStoredRecordInTheLibrary_selectsItThereAndScansAgain() = runTest {
+        repository.save(GLASS_HARBOUR)
+        repository.save(NIGHT_FERRY)
+        observeWithModel()
+        show(GLASS_HARBOUR)
+        viewModel.showInLibrary()
+        assertEquals(setOf(repository.idOf(GLASS_HARBOUR)), selection.selectedIds.value)
+        assertEquals(repository.idOf(GLASS_HARBOUR), selection.revealId.value)
+        assertEquals(ScanState.Scanning, viewModel.state.value)
+    }
+
+    @Test
+    fun aNewRecord_cannotBeShownInTheLibrary() = runTest {
+        observeWithModel()
+        show(NIGHT_FERRY)
+        viewModel.showInLibrary()
+        assertTrue(selection.selectedIds.value.isEmpty())
+        assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true), viewModel.state.value)
     }
 
     @Test
@@ -177,7 +209,6 @@ class ScanViewModelTest {
         assertEquals(ScanState.New(NIGHT_FERRY, feedbackPending = true, cover = frame), viewModel.state.value)
         viewModel.save()
         assertSame(frame, repository.covers[NIGHT_FERRY])
-        assertEquals(ScanState.Stored(NIGHT_FERRY, cover = frame), viewModel.state.value)
     }
 
     @Test

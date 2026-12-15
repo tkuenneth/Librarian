@@ -84,6 +84,13 @@ class RoomRecordRepositoryTest {
         assertEquals(1, coverFolder.list()?.size)
     }
 
+    @Test
+    fun aSavedRecord_hasAnIdAndAnUnknownOneHasNone() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY)
+        assertEquals(repository.records.first().single().id, repository.idOf(NIGHT_FERRY))
+        assertNull(repository.idOf(NIGHT_FERRY.copy(album = "Day Ferry")))
+    }
+
     private fun cover() = Bitmap.createBitmap(COVER_WIDTH, COVER_HEIGHT, Bitmap.Config.ARGB_8888)
 
     @Test

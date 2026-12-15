@@ -31,21 +31,20 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -66,7 +65,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
@@ -75,7 +73,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -92,7 +89,7 @@ import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
 
 @Composable
-fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
+fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
     val context = LocalContext.current
     val activity = LocalActivity.current
     var hasCameraPermission by remember { mutableStateOf(context.hasCameraPermission()) }
@@ -144,6 +141,10 @@ fun ScanRoute(viewModel: ScanViewModel = hiltViewModel()) {
         onDownloadModel = viewModel::downloadModel,
         onSave = viewModel::save,
         onResume = viewModel::resume,
+        onShowInLibrary = {
+            viewModel.showInLibrary()
+            onShowInLibrary()
+        },
     )
 }
 
@@ -160,6 +161,7 @@ fun ScanScreen(
     onDownloadModel: () -> Unit,
     onSave: () -> Unit,
     onResume: () -> Unit,
+    onShowInLibrary: () -> Unit,
 ) {
     val margin = screenMargin()
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -203,8 +205,20 @@ fun ScanScreen(
                         ProgressCard(stringResource(R.string.model_downloading), state.fraction, overlayModifier)
                     ScanState.ModelStarting -> ProgressCard(stringResource(R.string.model_starting), null, overlayModifier)
                     ScanState.ModelStartFailed -> MessageCard(stringResource(R.string.model_start_failed), overlayModifier)
-                    is ScanState.Stored -> StoredRecordCard(state.record, state.cover, onResume, overlayModifier)
-                    is ScanState.New -> NewRecordCard(state.record, state.cover, onSave, onResume, overlayModifier)
+                    is ScanState.Stored -> RecordDialog(
+                        record = state.record,
+                        cover = state.cover,
+                        confirmLabel = stringResource(R.string.show_in_library),
+                        onConfirm = onShowInLibrary,
+                        onDismiss = onResume,
+                    )
+                    is ScanState.New -> RecordDialog(
+                        record = state.record,
+                        cover = state.cover,
+                        confirmLabel = stringResource(R.string.save),
+                        onConfirm = onSave,
+                        onDismiss = onResume,
+                    )
                     ScanState.Failed -> MessageCard(stringResource(R.string.model_failed), overlayModifier)
                 }
             } else {
@@ -288,88 +302,44 @@ private fun MessageCard(message: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun StoredRecordCard(
+private fun RecordDialog(
     record: RecognizedRecord,
     cover: Bitmap?,
-    onResume: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Card(onClick = onResume, modifier = modifier) {
-        RecordContent(
-            record = record,
-            cover = cover,
-            icon = R.drawable.ic_check_circle_filled,
-            tint = if (isSystemInDarkTheme()) StoredDark else StoredLight,
-            status = stringResource(R.string.record_stored),
-            modifier = Modifier.padding(16.dp),
-        )
-    }
-}
-
-@Composable
-private fun NewRecordCard(
-    record: RecognizedRecord,
-    cover: Bitmap?,
-    onSave: () -> Unit,
+    confirmLabel: String,
+    onConfirm: () -> Unit,
     onDismiss: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Card(modifier = modifier) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RecordContent(
-                record = record,
-                cover = cover,
-                icon = R.drawable.ic_cancel_filled,
-                tint = MaterialTheme.colorScheme.error,
-                status = stringResource(R.string.record_new),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.dismiss))
-                }
-                Button(onClick = onSave, shapes = ButtonDefaults.shapes()) {
-                    Text(stringResource(R.string.save))
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun RecordContent(
-    record: RecognizedRecord,
-    cover: Bitmap?,
-    icon: Int,
-    tint: Color,
-    status: String,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (cover != null) {
-            Image(
-                bitmap = cover.asImageBitmap(),
-                contentDescription = null,
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        confirmButton = {
+            TextButton(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) }
+        },
+        text = {
+            Column(
                 modifier = Modifier
-                    .size(COVER_SIZE)
-                    .clip(MaterialTheme.shapes.small),
-                contentScale = ContentScale.Crop,
-            )
-        }
-        Icon(painter = painterResource(icon), contentDescription = null, tint = tint)
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(text = record.album, style = MaterialTheme.typography.titleLarge)
-            Text(text = record.artist, style = MaterialTheme.typography.bodyLarge)
-            Text(text = stringResource(record.kind.label), style = MaterialTheme.typography.labelLarge)
-            Text(text = status, style = MaterialTheme.typography.bodyMedium)
-        }
-    }
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                if (cover != null) {
+                    Image(
+                        bitmap = cover.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(MaterialTheme.shapes.medium),
+                        contentScale = ContentScale.FillWidth,
+                    )
+                }
+                Text(text = record.artist, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+                Text(text = record.album, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
+            }
+        },
+    )
 }
 
 private fun Context.hasCameraPermission(): Boolean =
@@ -385,7 +355,4 @@ private fun Context.openAppSettings() {
 
 private const val PACKAGE_SCHEME = "package"
 private const val SCRIM_ALPHA = 0.32f
-private val COVER_SIZE = 72.dp
 internal const val SCAN_AREA_SCRIM_TAG = "scanAreaScrim"
-private val StoredLight = Color(0xFF2E7D32)
-private val StoredDark = Color(0xFF81C995)

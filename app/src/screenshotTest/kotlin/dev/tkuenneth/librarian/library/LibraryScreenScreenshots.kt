@@ -35,9 +35,21 @@ private val records = listOf(
 @TallWindows
 @LowWindows
 @Composable
-fun LibraryWithRecords() = LibrarianTheme { LibraryScreen(records) }
+fun LibraryWithRecords() = Library(records)
 
 @PreviewTest
 @Phone
 @Composable
-fun EmptyLibrary() = LibrarianTheme { LibraryScreen(emptyList()) }
+fun EmptyLibrary() = Library(emptyList())
+
+@PreviewTest
+@Phone
+@Composable
+fun LibraryWithASelectedRecord() = Library(records, selectedIds = setOf(records.first().id))
+
+@Composable
+private fun Library(records: List<StoredRecord>, selectedIds: Set<Long> = emptySet()) {
+    LibrarianTheme {
+        LibraryScreen(records = records, selectedIds = selectedIds, revealId = null, onToggleSelection = {}, onRevealed = {})
+    }
+}

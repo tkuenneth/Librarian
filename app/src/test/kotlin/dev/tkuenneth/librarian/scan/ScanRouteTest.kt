@@ -29,6 +29,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.testsupport.FakeModelStore
 import dev.tkuenneth.librarian.testsupport.FakeRecordRecognizer
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
@@ -58,6 +59,8 @@ class ScanRouteTest {
     private val modelStore = FakeModelStore().apply { state.value = ModelState.Ready(MODEL_PATH) }
     private val recognizer = FakeRecordRecognizer()
     private val repository = FakeRecordRepository()
+    private val selection = LibrarySelection()
+    private var shownInLibrary = 0
     private val performed = mutableListOf<HapticFeedbackType>()
     private val haptics = object : HapticFeedback {
         override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
@@ -67,10 +70,10 @@ class ScanRouteTest {
 
     private fun showRoute() {
         shadowOf(application).grantPermissions(android.Manifest.permission.CAMERA)
-        val viewModel = ScanViewModel(camera, modelStore, recognizer, repository)
+        val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
         composeTestRule.setContent {
             CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                LibrarianTheme { ScanRoute(viewModel) }
+                LibrarianTheme { ScanRoute(onShowInLibrary = { shownInLibrary++ }, viewModel = viewModel) }
             }
         }
         composeTestRule.waitForIdle()
@@ -112,7 +115,6 @@ class ScanRouteTest {
         showRoute()
         see()
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
-        composeTestRule.onNodeWithText(application.getString(R.string.record_new)).assertIsDisplayed()
         assertEquals(listOf(HapticFeedbackType.Confirm), performed)
     }
 
@@ -122,8 +124,21 @@ class ScanRouteTest {
         showRoute()
         see()
         composeTestRule.onNodeWithText(application.getString(R.string.save)).performClick()
-        composeTestRule.onNodeWithText(application.getString(R.string.record_stored)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertDoesNotExist()
         assertEquals(listOf(HapticFeedbackType.Confirm), performed)
+    }
+
+    @Test
+    fun showInLibrary_selectsTheRecordAndLeavesScan() {
+        runBlocking { repository.save(NIGHT_FERRY) }
+        recognizer.recognized = NIGHT_FERRY
+        showRoute()
+        see()
+        composeTestRule.onNodeWithText(application.getString(R.string.show_in_library)).performClick()
+        composeTestRule.waitForIdle()
+        assertEquals(1, shownInLibrary)
+        assertEquals(1, selection.selectedIds.value.size)
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertDoesNotExist()
     }
 
     private companion object {
