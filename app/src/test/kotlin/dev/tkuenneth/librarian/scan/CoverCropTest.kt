@@ -17,14 +17,17 @@
 package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CoverCropTest {
 
     private val frame = Bitmap.createBitmap(FRAME_WIDTH, FRAME_HEIGHT, Bitmap.Config.ARGB_8888).apply {
@@ -45,7 +48,32 @@ class CoverCropTest {
         assertNull(frame.cover(CoverBox(top = 0.5f, left = 0.5f, bottom = 0.51f, right = 0.51f)))
     }
 
+    @Test
+    fun aThumbnail_isTheWholeCoverAsASquareWithoutItsOutermostEdge() {
+        val cover = Bitmap.createBitmap(WIDE_COVER, LOW_COVER, Bitmap.Config.ARGB_8888)
+        Canvas(cover).apply {
+            drawColor(Color.RED)
+            clipRect(WIDE_COVER / EDGE_SHARE, LOW_COVER / EDGE_SHARE, WIDE_COVER - WIDE_COVER / EDGE_SHARE, LOW_COVER - LOW_COVER / EDGE_SHARE)
+            drawColor(Color.BLUE)
+        }
+        val thumbnail = cover.thumbnail()
+        assertEquals(THUMBNAIL_SIDE, thumbnail.width)
+        assertEquals(THUMBNAIL_SIDE, thumbnail.height)
+        val last = THUMBNAIL_SIDE - 1
+        val middle = THUMBNAIL_SIDE / 2
+        listOf(0 to middle, middle to 0, last to middle, middle to last).forEach { (x, y) ->
+            assertEquals("outermost pixel at $x, $y", Color.RED, thumbnail.getPixel(x, y))
+        }
+        listOf(INSIDE to middle, middle to INSIDE, last - INSIDE to middle, middle to last - INSIDE).forEach { (x, y) ->
+            assertEquals("inner pixel at $x, $y", Color.BLUE, thumbnail.getPixel(x, y))
+        }
+    }
+
     private companion object {
+        const val WIDE_COVER = 1560
+        const val LOW_COVER = 1040
+        const val EDGE_SHARE = 65
+        const val INSIDE = 6
         const val FRAME_WIDTH = 10
         const val FRAME_HEIGHT = 20
         const val COVER_LEFT = 2

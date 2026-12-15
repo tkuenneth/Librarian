@@ -26,12 +26,15 @@ file carries everything a session needs. It is the only place for working rules 
   the cover's `box_2d` (`[y1, x1, y2, x2]` on a 1000x1000 grid), with the wording of Google's LiteRT
   sample for Gemma 4, which lets the model answer with an empty list. The app crops the picture to the
   box and asks on the crop alone which record it is. Without a box, or without artist and title, the
-  dialog says "No record recognized", so every recognized record has a cover. *Save* stores the cover
-  as a JPEG file in the app's storage with the record.
+  dialog says "No record recognized", so every recognized record has a cover. The cover shown and
+  saved is always 512x512: the crop scaled to 520x520, without the outer 4 pixels (Thomas's numbers).
+  The model gets the unscaled crop. *Save* stores the cover as a JPEG file in the app's storage with
+  the record.
 - The cover is cropped, not straightened: Gemma 4 E2B places upright boxes well, but not the corners of
   a slanted sleeve (tried with several wordings on the Pixel). Thomas turned OpenCV down.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
-- **Library** lists the saved records, newest first, each with its cover (shown with Coil). A long
+- **Library** lists the saved records, newest first, each with its cover (shown with Coil, whose
+  memory cache `LibrarianApplication` empties in the background, as Google's bitmap guide asks). A long
   press selects a record; while anything is selected a tap toggles. Leaving the Library clears the
   selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
 - The focus is vinyl; CDs come later.

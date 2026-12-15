@@ -46,11 +46,13 @@ class RecognitionTest {
         val recognition = checkNotNull(recognize(BOX))
         assertEquals(listOf(BOX_PROMPT, RECORD_PROMPT), asked.map { it.second })
         assertSame(frame, asked.first().first)
-        assertSame(recognition.cover, asked.last().first)
+        val cropped = asked.last().first
+        assertEquals(COVER_SIDE, cropped.width)
+        assertEquals(COVER_SIDE, cropped.height)
+        assertEquals(Color.RED, cropped.getPixel(0, 0))
         assertEquals(NIGHT_FERRY, recognition.record)
-        assertEquals(COVER_SIDE, recognition.cover.width)
-        assertEquals(COVER_SIDE, recognition.cover.height)
-        assertEquals(Color.RED, recognition.cover.getPixel(0, 0))
+        assertEquals(THUMBNAIL_SIDE, recognition.cover.width)
+        assertEquals(THUMBNAIL_SIDE, recognition.cover.height)
     }
 
     @Test

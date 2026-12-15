@@ -17,7 +17,17 @@
 package dev.tkuenneth.librarian
 
 import android.app.Application
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.memoryCacheMaxSizePercentWhileInBackground
 import dagger.hilt.android.HiltAndroidApp
 
 @HiltAndroidApp
-class LibrarianApplication : Application()
+class LibrarianApplication : Application(), SingletonImageLoader.Factory {
+
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
+            .memoryCacheMaxSizePercentWhileInBackground(0.0)
+            .build()
+}

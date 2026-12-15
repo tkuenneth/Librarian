@@ -18,6 +18,7 @@ package dev.tkuenneth.librarian.scan
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.core.graphics.scale
 import com.google.ai.edge.litertlm.Backend
 import com.google.ai.edge.litertlm.Content
 import com.google.ai.edge.litertlm.Contents
@@ -91,6 +92,11 @@ internal fun Bitmap.cover(box: CoverBox): Bitmap? {
     return if (coverWidth > 0 && coverHeight > 0) Bitmap.createBitmap(this, left, top, coverWidth, coverHeight) else null
 }
 
+internal fun Bitmap.thumbnail(): Bitmap {
+    val margin = (SCALED_SIDE - THUMBNAIL_SIDE) / 2
+    return Bitmap.createBitmap(scale(SCALED_SIDE, SCALED_SIDE), margin, margin, THUMBNAIL_SIDE, THUMBNAIL_SIDE)
+}
+
 internal fun parseRecord(answer: String): RecognizedRecord? {
     val parsed = decodeAnswer(answer) ?: return null
     val artist = parsed.artist.trim()
@@ -102,7 +108,7 @@ internal fun parseRecord(answer: String): RecognizedRecord? {
 
 internal suspend fun recognition(frame: Bitmap, ask: suspend (Bitmap, String) -> String): Recognition? {
     val cover = parseCoverBox(ask(frame, BOX_PROMPT))?.let(frame::cover) ?: return null
-    return parseRecord(ask(cover, RECORD_PROMPT))?.let { Recognition(it, cover) }
+    return parseRecord(ask(cover, RECORD_PROMPT))?.let { Recognition(it, cover.thumbnail()) }
 }
 
 class GemmaRecordRecognizer @Inject constructor(
@@ -170,6 +176,8 @@ internal fun Bitmap.toPng(): ByteArray =
 private const val KIND_SINGLE = "Single"
 private const val BOX_GRID = 1000f
 private const val PNG_QUALITY = 100
+private const val SCALED_SIDE = 520
+internal const val THUMBNAIL_SIDE = 512
 private const val NUMBER = """\s*(-?\d+(?:\.\d+)?)\s*"""
 private val BOX = Regex(""""box_2d"\s*:\s*\[$NUMBER,$NUMBER,$NUMBER,$NUMBER]""")
 internal const val BOX_PROMPT =
