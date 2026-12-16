@@ -88,7 +88,47 @@ class RoomRecordRepositoryTest {
     fun aSavedRecord_hasAnIdAndAnUnknownOneHasNone() = runTest(testDispatcher) {
         repository.save(NIGHT_FERRY)
         assertEquals(repository.records.first().single().id, repository.idOf(NIGHT_FERRY))
-        assertNull(repository.idOf(NIGHT_FERRY.copy(album = "Day Ferry")))
+        assertNull(repository.idOf(DAY_FERRY))
+    }
+
+    @Test
+    fun updatingARecord_changesItsNamesAndKeepsItsIdAndCover() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY, cover())
+        repository.save(GLASS_HARBOUR)
+        val before = repository.records.first().single { it.record == NIGHT_FERRY }
+        assertTrue(repository.update(before.id, NIGHT_FERRY.copy(artist = " Élan Vital ", album = " Day Ferry ")))
+        val renamed = NIGHT_FERRY.copy(artist = "Élan Vital", album = DAY_FERRY.album)
+        assertEquals(listOf(GLASS_HARBOUR, renamed), repository.records.first().map { it.record })
+        assertEquals(before.copy(record = renamed), repository.records.first().last())
+        assertEquals(before.id, repository.idOf(renamed.copy(artist = "éLAN vital", album = "day ferry")))
+        assertFalse(repository.contains(NIGHT_FERRY))
+    }
+
+    @Test
+    fun updatingARecordToTheNamesOfAnother_isRefused() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY)
+        repository.save(DAY_FERRY)
+        val before = repository.records.first()
+        assertFalse(repository.update(checkNotNull(repository.idOf(NIGHT_FERRY)), NIGHT_FERRY.copy(album = "DAY FERRY")))
+        assertEquals(before, repository.records.first())
+    }
+
+    @Test
+    fun onlyTheCaseOfARecord_canBeUpdated() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY)
+        val upperCase = NIGHT_FERRY.copy(album = NIGHT_FERRY.album.uppercase())
+        assertTrue(repository.update(checkNotNull(repository.idOf(NIGHT_FERRY)), upperCase))
+        assertEquals(listOf(upperCase), repository.records.first().map { it.record })
+    }
+
+    @Test
+    fun deletingARecord_removesItAndItsCoverAndKeepsTheOthers() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY, cover())
+        repository.save(GLASS_HARBOUR, cover())
+        repository.delete(setOf(checkNotNull(repository.idOf(NIGHT_FERRY))))
+        val kept = repository.records.first().single()
+        assertEquals(GLASS_HARBOUR, kept.record)
+        assertEquals(listOf(checkNotNull(kept.cover).name), coverFolder.list()?.toList())
     }
 
     private fun cover() = Bitmap.createBitmap(COVER_WIDTH, COVER_HEIGHT, Bitmap.Config.ARGB_8888)
@@ -111,7 +151,7 @@ class RoomRecordRepositoryTest {
     fun anotherKindOrAlbum_isNotFound() = runTest(testDispatcher) {
         repository.save(NIGHT_FERRY)
         assertFalse(repository.contains(NIGHT_FERRY.copy(kind = RecordKind.Single)))
-        assertFalse(repository.contains(NIGHT_FERRY.copy(album = "Day Ferry")))
+        assertFalse(repository.contains(DAY_FERRY))
         assertFalse(repository.contains(NIGHT_FERRY.copy(artist = "The Paper Lantern")))
     }
 
@@ -134,6 +174,7 @@ class RoomRecordRepositoryTest {
         const val COVER_WIDTH = 40
         const val COVER_HEIGHT = 30
         val NIGHT_FERRY = RecognizedRecord(artist = "The Paper Lanterns", album = "Night Ferry", kind = RecordKind.Lp)
+        val DAY_FERRY = NIGHT_FERRY.copy(album = "Day Ferry")
         val GLASS_HARBOUR = RecognizedRecord(artist = "Velvet Antenna", album = "Glass Harbour", kind = RecordKind.Single)
     }
 }

@@ -20,6 +20,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Update
 import dev.tkuenneth.librarian.record.RecordKind
 import kotlinx.coroutines.flow.Flow
 
@@ -34,4 +35,13 @@ interface RecordDao {
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(record: RecordEntity): Long
+
+    @Update(entity = RecordEntity::class, onConflict = OnConflictStrategy.IGNORE)
+    suspend fun update(names: RecordNames): Int
+
+    @Query("SELECT cover FROM records WHERE id IN (:ids) AND cover IS NOT NULL")
+    suspend fun coversOf(ids: Set<Long>): List<String>
+
+    @Query("DELETE FROM records WHERE id IN (:ids)")
+    suspend fun delete(ids: Set<Long>)
 }

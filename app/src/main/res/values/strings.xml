@@ -8,6 +8,26 @@
     <string name="open_settings">Open settings</string>
     <string name="settings_not_found">The settings could not be opened</string>
     <string name="library_empty">Nothing scanned yet</string>
+    <plurals name="selected_count">
+        <item quantity="one">%d selected</item>
+        <item quantity="other">%d selected</item>
+    </plurals>
+    <string name="clear_selection">Clear selection</string>
+    <string name="edit">Edit</string>
+    <string name="edit_record">Edit record</string>
+    <string name="band_name">Band name</string>
+    <string name="album_title">Album title</string>
+    <string name="band_name_missing">Enter a band name</string>
+    <string name="album_title_missing">Enter an album title</string>
+    <string name="swap_band_and_album">Swap band name and album title</string>
+    <string name="already_stored">This record is already in your library</string>
+    <string name="delete">Delete</string>
+    <plurals name="delete_records_title">
+        <item quantity="one">Delete %d record?</item>
+        <item quantity="other">Delete %d records?</item>
+    </plurals>
+    <string name="delete_records_message">This cannot be undone.</string>
+    <string name="cancel">Cancel</string>
     <string name="record_kind_lp">LP</string>
     <string name="record_kind_single">Single</string>
     <string name="model_missing">Librarian recognizes records on your phone. This needs a 2.5 GB download</string>

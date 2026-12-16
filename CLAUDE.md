@@ -39,8 +39,20 @@ file carries everything a session needs. It is the only place for working rules 
   `LibrarianApplication` empties in the background, as Google's bitmap guide asks. A cover is 150 dp
   in a compact window (TKMiniMusic's width, two fit on an upright phone) and 200 dp from medium up,
   but never more than the saved 512 pixels. A selected one gets the ring TKMiniMusic draws. A long
-  press selects a record; while anything is selected a tap toggles. Leaving the Library clears the
-  selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
+  press selects a record; while anything is selected a tap toggles, and the app bar shows how many are
+  selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
+  selection bar, then *Edit* for exactly one record, and *Delete*. *Edit* changes band and album in
+  `EditRecordDialog`, a basic dialog in every window (Material: a full-screen dialog only below 600 dp
+  width; Thomas: the ordinary dialog on a phone on its side too). It is a `BasicAlertDialog` whose title,
+  fields and buttons scroll together, because `AlertDialog`'s pinned title and buttons leave no room for
+  the fields above a keyboard on a phone on its side. It reacts to the keyboard only
+  (`decorFitsSystemWindows = false` with `imePadding()`, never `safeDrawingPadding()`). A `swap_vert`
+  button beside the fields exchanges their texts; nothing is stored before *Save*, and names another
+  record already has are refused in the dialog. *Delete* asks in an `AlertDialog` first and removes the
+  records and their cover files. Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
+- The Library's changes are animated with the theme's motion scheme: bands with `animateItem`, covers
+  with `animateBounds` (they are not direct list items), the ring, the app bar and the switch to the
+  empty text. `bands` is null until the database has answered, so the empty text never flashes.
 - The focus is vinyl; CDs come later.
 - The model is **Gemma 4 E2B** (`gemma-4-E2B-it.litertlm`, 2.48 GB, Apache 2.0) run with **LiteRT-LM**
   on the GPU. The app downloads it once from Google's `litert-community` page on Hugging Face with
@@ -94,6 +106,10 @@ file carries everything a session needs. It is the only place for working rules 
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
+- Both screens are a `Scaffold`. Only the *Library* has an app bar, the see-through `LibrarianTopBar`
+  (TKMiniMusic's: `surface` at 80 %, no title without a selection); its content runs underneath and gets the inner padding
+  as `contentPadding`. *Scan* has `StatusBarProtection` from Google's `edge-to-edge` skill instead,
+  which is never combined with an app bar (Google: "Don't stack status bar protections").
 - Every destination's root is a `Surface` or a `Scaffold` that fills the screen. Navigation 3 shows
   both destinations during a transition, so a destination without its own surface is see-through for
   that time.
@@ -105,9 +121,11 @@ file carries everything a session needs. It is the only place for working rules 
 - `./gradlew :app:lintDebug`
 - `ANDROID_SERIAL=<emulator> ./gradlew :app:connectedDebugAndroidTest` (the Room and camera tests,
   emulator only)
-- `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the scan screen with its reference
+- `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the screens with their reference
   images; `:app:updateDebugScreenshotTestDefaultTestSuite` rewrites them after an intended change)
 - `./gradlew :app:assembleDebug`
+- `ANDROID_SERIAL=<serial> scripts/test_records.py` (adds 20 invented albums with drawn covers to the
+  debug app's database, `--remove` deletes only those; it stops the app first)
 - `ANDROID_SERIAL=<serial> ./gradlew :app:installDebug` (always name the device)
 
 ## Releases

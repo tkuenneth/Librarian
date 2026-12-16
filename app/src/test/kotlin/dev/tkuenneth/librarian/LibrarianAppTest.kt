@@ -20,17 +20,21 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dev.tkuenneth.librarian.data.RecordRepository
+import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
 import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
@@ -102,6 +106,52 @@ class LibrarianAppTest {
         composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
     }
 
+    private fun selectInTheLibrary(record: RecognizedRecord) {
+        runBlocking { repository.save(record) }
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(record.album).performTouchInput { longClick() }
+    }
+
+    private fun action(label: Int) =
+        composeTestRule.onNodeWithContentDescription(composeTestRule.activity.getString(label))
+
+    private fun button(label: Int) = composeTestRule.onNodeWithText(composeTestRule.activity.getString(label))
+
+    @Test
+    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
+    fun aSelectedRecord_canBeEdited() {
+        selectInTheLibrary(NIGHT_FERRY)
+        action(R.string.edit).performClick()
+        button(R.string.cancel).performClick()
+        button(R.string.edit_record).assertDoesNotExist()
+        action(R.string.edit).performClick()
+        composeTestRule.onNode(hasSetTextAction() and hasText(NIGHT_FERRY.artist)).performTextReplacement(NEW_BAND)
+        button(R.string.save).performClick()
+        button(R.string.edit_record).assertDoesNotExist()
+        composeTestRule.onNodeWithText(NEW_BAND).assertIsDisplayed()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSelectedRecord_canBeDeletedAfterAConfirmation() {
+        selectInTheLibrary(NIGHT_FERRY)
+        action(R.string.delete).performClick()
+        button(R.string.cancel).performClick()
+        button(R.string.cancel).assertDoesNotExist()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
+        action(R.string.delete).performClick()
+        button(R.string.delete).performClick()
+        composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSelection_canBeCleared() {
+        selectInTheLibrary(NIGHT_FERRY)
+        action(R.string.clear_selection).performClick()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
+        action(R.string.clear_selection).assertDoesNotExist()
+    }
+
     @Test
     fun theAppStartsOnScan() {
         composeTestRule.onNodeWithText(scan).assertIsSelected()
@@ -137,5 +187,9 @@ class LibrarianAppTest {
 
         composeTestRule.onNodeWithText(scan).assertIsSelected()
         composeTestRule.onNodeWithText(allowCamera).assertIsDisplayed()
+    }
+
+    private companion object {
+        const val NEW_BAND = "The Tin Lanterns"
     }
 }

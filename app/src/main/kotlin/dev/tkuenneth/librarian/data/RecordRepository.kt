@@ -28,6 +28,8 @@ interface RecordRepository {
     suspend fun contains(record: RecognizedRecord): Boolean
     suspend fun idOf(record: RecognizedRecord): Long?
     suspend fun save(record: RecognizedRecord, cover: Bitmap? = null)
+    suspend fun update(id: Long, record: RecognizedRecord): Boolean
+    suspend fun delete(ids: Set<Long>)
 }
 
 class RoomRecordRepository @Inject constructor(
@@ -57,6 +59,22 @@ class RoomRecordRepository @Inject constructor(
             )
         )
         if (id == NOT_INSERTED && coverName != null) covers.delete(coverName)
+    }
+
+    override suspend fun update(id: Long, record: RecognizedRecord): Boolean = dao.update(
+        RecordNames(
+            id = id,
+            artist = record.artist.trim(),
+            album = record.album.trim(),
+            artistKey = record.artistKey,
+            albumKey = record.albumKey,
+        )
+    ) > 0
+
+    override suspend fun delete(ids: Set<Long>) {
+        val coverNames = dao.coversOf(ids)
+        dao.delete(ids)
+        coverNames.forEach { covers.delete(it) }
     }
 
     private companion object {

@@ -20,7 +20,12 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
@@ -32,11 +37,16 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.Insets
@@ -55,6 +65,7 @@ import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.TALL_COMPACT_WINDOW
 import dev.tkuenneth.librarian.testsupport.TALL_EXPANDED_WINDOW
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -72,6 +83,10 @@ class LibraryScreenTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val empty = context.getString(R.string.library_empty)
 
+    private val clearSelection = context.getString(R.string.clear_selection)
+    private val edit = context.getString(R.string.edit)
+    private val delete = context.getString(R.string.delete)
+
     private val twoRecords = listOf(StoredRecord(2, GLASS_HARBOUR), StoredRecord(1, NIGHT_FERRY))
     private val threeOfOneBand = listOf("Night Ferry", "Salt and Copper", "Windowsill").mapIndexed { index, album ->
         StoredRecord(index + 1L, NIGHT_FERRY.copy(album = album))
@@ -80,19 +95,33 @@ class LibraryScreenTest {
     private val systemBar by lazy { with(composeTestRule.density) { SYSTEM_BAR.toDp() } }
     private val toggled = mutableListOf<Long>()
     private var revealed = 0
+    private var cleared = 0
+    private var editRequested = 0
+    private var deleteRequested = 0
+    private var deleteConfirmed = 0
+    private var deleteDismissed = 0
 
-    private fun show(records: List<StoredRecord>, selectedIds: Set<Long> = emptySet(), revealId: Long? = null) {
-        composeTestRule.setContent { Library(records, selectedIds, revealId) }
+    private fun show(records: List<StoredRecord>?, selectedIds: Set<Long> = emptySet(), revealId: Long? = null, deleteDialogVisible: Boolean = false) {
+        composeTestRule.setContent { Library(records, selectedIds, revealId, deleteDialogVisible) }
     }
 
     @Composable
-    private fun Library(records: List<StoredRecord>, selectedIds: Set<Long> = emptySet(), revealId: Long? = null) {
+    private fun Library(records: List<StoredRecord>?, selectedIds: Set<Long> = emptySet(), revealId: Long? = null, deleteDialogVisible: Boolean = false) {
         LibrarianTheme {
             LibraryScreen(
-                bands = records.byBand(),
+                bands = records?.byBand(),
                 selectedIds = selectedIds,
                 revealId = revealId,
+                edit = null,
+                deleteDialogVisible = deleteDialogVisible,
                 onToggleSelection = { toggled += it },
+                onClearSelection = { cleared++ },
+                onEdit = { editRequested++ },
+                onSaveEdit = {},
+                onDismissEdit = {},
+                onDelete = { deleteRequested++ },
+                onConfirmDelete = { deleteConfirmed++ },
+                onDismissDelete = { deleteDismissed++ },
                 onRevealed = { revealed++ },
             )
         }
@@ -137,6 +166,56 @@ class LibraryScreenTest {
     }
 
     @Test
+    fun aSelection_isCountedAndCanBeCleared() {
+        show(twoRecords, selectedIds = setOf(1L, 2L))
+        composeTestRule.onNodeWithText(context.resources.getQuantityString(R.plurals.selected_count, 2, 2)).assertIsDisplayed()
+        composeTestRule.onNodeWithContentDescription(clearSelection).performClick()
+        assertEquals(1, cleared)
+    }
+
+    @Test
+    fun withoutASelection_thereIsNothingToClear() {
+        show(twoRecords)
+        composeTestRule.onNodeWithContentDescription(clearSelection).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(delete).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(edit).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.resources.getQuantityString(R.plurals.selected_count, 0, 0)).assertDoesNotExist()
+    }
+
+    @Test
+    fun oneSelectedRecord_canBeEdited() {
+        show(twoRecords, selectedIds = setOf(1L))
+        composeTestRule.onNodeWithContentDescription(edit).performClick()
+        assertEquals(1, editRequested)
+    }
+
+    @Test
+    fun severalSelectedRecords_canOnlyBeDeleted() {
+        show(twoRecords, selectedIds = setOf(1L, 2L))
+        composeTestRule.onNodeWithContentDescription(edit).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(delete).assertIsDisplayed()
+    }
+
+    @Test
+    fun theDeleteAction_asksForTheDeletion() {
+        show(twoRecords, selectedIds = setOf(1L))
+        composeTestRule.onNodeWithContentDescription(delete).performClick()
+        assertEquals(1, deleteRequested)
+        assertEquals(0, deleteConfirmed)
+    }
+
+    @Test
+    fun theDeleteDialog_namesTheNumberAndDeletesOrCancels() {
+        show(twoRecords, selectedIds = setOf(1L, 2L), deleteDialogVisible = true)
+        composeTestRule.onNodeWithText(context.resources.getQuantityString(R.plurals.delete_records_title, 2, 2)).assertIsDisplayed()
+        composeTestRule.onNodeWithText(context.getString(R.string.cancel)).performClick()
+        assertEquals(1, deleteDismissed)
+        assertEquals(0, deleteConfirmed)
+        composeTestRule.onNodeWithText(delete).performClick()
+        assertEquals(1, deleteConfirmed)
+    }
+
+    @Test
     fun aRecordToReveal_isScrolledIntoViewOnce() {
         val many = (1L..MANY).map { StoredRecord(it, RecognizedRecord("Artist $it", "Album $it", RecordKind.Lp)) }
         val last = many.byBand().last().records.single()
@@ -153,12 +232,12 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun records_areShownWithAlbumAndKindBelowTheirBand() {
+    fun records_areShownWithOnlyTheirAlbumBelowTheirBand() {
         show(twoRecords)
         listOf(GLASS_HARBOUR, NIGHT_FERRY).forEach { record ->
             composeTestRule.onNodeWithText(record.album).assertIsDisplayed()
             composeTestRule.onNode(hasText(record.artist) and isHeading()).assertIsDisplayed()
-            composeTestRule.onNodeWithText(context.getString(record.kind.label)).assertIsDisplayed()
+            composeTestRule.onNodeWithText(context.getString(record.kind.label)).assertDoesNotExist()
         }
         composeTestRule.onNodeWithText(empty).assertDoesNotExist()
     }
@@ -239,10 +318,96 @@ class LibraryScreenTest {
         assertTrue(tileBounds(last.record.album).bottom <= list.bottom - systemBar)
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Test
+    fun theFirstBand_startsBelowTheAppBarAndScrollsUnderneathIt() {
+        show(manyOfOneBand)
+        val band = composeTestRule.onNodeWithText(NIGHT_FERRY.artist)
+        assertEquals(TopAppBarDefaults.TopAppBarExpandedHeight, band.getUnclippedBoundsInRoot().top)
+        composeTestRule.onNode(hasScrollAction()).performTouchInput { swipeUp(endY = centerY) }
+        assertTrue(composeTestRule.onAllNodesWithTag(LIBRARY_COVER_TAG, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot().top < 0.dp)
+    }
+
+    private fun <T> midwayAfter(change: () -> Unit, read: () -> T): T {
+        composeTestRule.mainClock.autoAdvance = false
+        composeTestRule.runOnUiThread(change)
+        repeat(FRAMES_TO_MIDWAY) {
+            composeTestRule.mainClock.advanceTimeByFrame()
+            composeTestRule.waitForIdle()
+        }
+        val value = read()
+        composeTestRule.mainClock.autoAdvance = true
+        composeTestRule.waitForIdle()
+        return value
+    }
+
+    @Test
+    fun beforeTheRecordsHaveArrived_theLibraryDoesNotSayItIsEmpty() {
+        show(records = null)
+        composeTestRule.onNodeWithText(empty).assertDoesNotExist()
+    }
+
+    @Test
+    fun afterADeletion_theNextCoverGlidesIntoTheGap() {
+        var records by mutableStateOf(threeOfOneBand)
+        composeTestRule.setContent { Library(records) }
+        val (first, second) = threeOfOneBand.map { it.record.album }
+        val gap = tileBounds(first).left
+        val start = tileBounds(second).left
+        val between = midwayAfter({ records = records.drop(1) }) { tileBounds(second).left }
+        assertTrue("$between is not between $gap and $start", between > gap && between < start)
+        assertEquals(gap, tileBounds(second).left)
+    }
+
+    @Test
+    fun whenABandDisappears_theNextOneGlidesUp() {
+        var records by mutableStateOf(twoRecords)
+        composeTestRule.setContent { Library(records) }
+        val (upper, lower) = twoRecords.byBand().map { it.band }
+        val top = tileBounds(upper).top
+        val start = tileBounds(lower).top
+        val between = midwayAfter({ records = records.filter { it.record.artist == lower } }) { tileBounds(lower).top }
+        assertTrue("$between is not between $top and $start", between > top && between < start)
+        assertEquals(top, tileBounds(lower).top)
+    }
+
+    @Test
+    fun afterTheLastDeletion_theLibraryFadesToItsEmptyText() {
+        var records by mutableStateOf(threeOfOneBand)
+        composeTestRule.setContent { Library(records) }
+        midwayAfter({ records = emptyList() }) {
+            composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertExists()
+            composeTestRule.onNodeWithText(empty).assertExists()
+        }
+        composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertDoesNotExist()
+        composeTestRule.onNodeWithText(empty).assertIsDisplayed()
+    }
+
+    @Test
+    fun aSelection_slidesItsActionsIntoTheAppBar() {
+        var selectedIds by mutableStateOf(emptySet<Long>())
+        composeTestRule.setContent { Library(twoRecords, selectedIds) }
+        val clear = composeTestRule.onNodeWithContentDescription(clearSelection)
+        val between = midwayAfter({ selectedIds = setOf(1L) }) { clear.getUnclippedBoundsInRoot().left }
+        assertNotEquals(clear.getUnclippedBoundsInRoot().left, between)
+    }
+
+    @Test
+    fun theActionsOfAClearedSelection_cannotBeTappedWhileTheyFadeOut() {
+        var selectedIds by mutableStateOf(setOf(1L))
+        composeTestRule.setContent { Library(twoRecords, selectedIds) }
+        midwayAfter({ selectedIds = emptySet() }) {
+            for (action in listOf(clearSelection, edit, delete)) {
+                composeTestRule.onNodeWithContentDescription(action).assertDoesNotExist()
+            }
+        }
+    }
+
     private fun tileBounds(album: String) = composeTestRule.onNodeWithText(album).getUnclippedBoundsInRoot()
 
     private companion object {
         const val MANY = 60L
+        const val FRAMES_TO_MIDWAY = 5
         const val NARROWEST_MEDIUM_WINDOW = "w600dp-h1200dp"
         const val ROUNDING = 1f
         const val SYSTEM_BAR = 48

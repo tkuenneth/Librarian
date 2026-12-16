@@ -17,6 +17,7 @@
 package dev.tkuenneth.librarian.library
 
 import dev.tkuenneth.librarian.data.LibrarySelection
+import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
 import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.MainDispatcherRule
@@ -27,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -47,11 +49,16 @@ class LibraryViewModelTest {
     fun savedRecords_arePublishedByBandAsTheyArrive() = runTest {
         val viewModel = LibraryViewModel(repository, LibrarySelection())
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.bands.collect() }
-        assertTrue(viewModel.bands.value.isEmpty())
+        assertEquals(emptyList<BandSection>(), viewModel.bands.value)
         repository.save(NIGHT_FERRY)
-        assertEquals(listOf(NIGHT_FERRY.artist), viewModel.bands.value.map { it.band })
+        assertEquals(listOf(NIGHT_FERRY.artist), viewModel.bands.value?.map { it.band })
         repository.save(GLASS_HARBOUR)
-        assertEquals(listOf(NIGHT_FERRY.artist, GLASS_HARBOUR.artist), viewModel.bands.value.map { it.band })
+        assertEquals(listOf(NIGHT_FERRY.artist, GLASS_HARBOUR.artist), viewModel.bands.value?.map { it.band })
+    }
+
+    @Test
+    fun beforeTheRecordsHaveArrived_thereAreNoBandsYet() {
+        assertNull(LibraryViewModel(repository, LibrarySelection()).bands.value)
     }
 
     @Test
@@ -61,6 +68,90 @@ class LibraryViewModelTest {
         assertEquals(setOf(RECORD_ID), viewModel.selectedIds.value)
         viewModel.toggleSelection(RECORD_ID)
         assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    @Test
+    fun clearingTheSelection_deselectsEveryRecord() {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(RECORD_ID)
+        viewModel.toggleSelection(RECORD_ID + 1)
+        viewModel.clearSelection()
+        assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    @Test
+    fun deletingTheSelection_asksFirstAndRemovesOnlyTheSelectedRecords() = runTest {
+        repository.save(NIGHT_FERRY)
+        repository.save(GLASS_HARBOUR)
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(checkNotNull(repository.idOf(NIGHT_FERRY)))
+        viewModel.showDeleteDialog()
+        assertTrue(viewModel.deleteDialogVisible.value)
+        assertEquals(2, repository.records.value.size)
+        viewModel.deleteSelected()
+        assertEquals(listOf(GLASS_HARBOUR), repository.records.value.map { it.record })
+        assertFalse(viewModel.deleteDialogVisible.value)
+        assertTrue(viewModel.selectedIds.value.isEmpty())
+    }
+
+    @Test
+    fun cancellingTheDeletion_keepsTheRecordsAndTheSelection() = runTest {
+        repository.save(NIGHT_FERRY)
+        val id = checkNotNull(repository.idOf(NIGHT_FERRY))
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(id)
+        viewModel.showDeleteDialog()
+        viewModel.dismissDeleteDialog()
+        assertFalse(viewModel.deleteDialogVisible.value)
+        assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
+        assertEquals(setOf(id), viewModel.selectedIds.value)
+    }
+
+    private suspend fun editing(record: RecognizedRecord): LibraryViewModel {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(checkNotNull(repository.idOf(record)))
+        viewModel.showEditDialog()
+        return viewModel
+    }
+
+    @Test
+    fun savingAnEdit_changesTheSelectedRecordAndClosesTheDialog() = runTest {
+        repository.save(NIGHT_FERRY)
+        repository.save(GLASS_HARBOUR)
+        val viewModel = editing(NIGHT_FERRY)
+        assertEquals(NIGHT_FERRY, viewModel.edit.value?.stored?.record)
+        viewModel.saveEdit(DAY_FERRY)
+        assertEquals(setOf(DAY_FERRY, GLASS_HARBOUR), repository.records.value.map { it.record }.toSet())
+        assertNull(viewModel.edit.value)
+    }
+
+    @Test
+    fun anEditWithTheNamesOfAnotherRecord_isRefusedAndKeepsTheDialogOpen() = runTest {
+        repository.save(NIGHT_FERRY)
+        repository.save(DAY_FERRY)
+        val viewModel = editing(NIGHT_FERRY)
+        viewModel.saveEdit(DAY_FERRY)
+        assertEquals(DAY_FERRY, viewModel.edit.value?.alreadyStored)
+        assertEquals(setOf(NIGHT_FERRY, DAY_FERRY), repository.records.value.map { it.record }.toSet())
+    }
+
+    @Test
+    fun cancellingAnEdit_changesNothing() = runTest {
+        repository.save(NIGHT_FERRY)
+        val viewModel = editing(NIGHT_FERRY)
+        viewModel.dismissEditDialog()
+        assertNull(viewModel.edit.value)
+        assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
+    }
+
+    @Test
+    fun severalSelectedRecords_cannotBeEdited() = runTest {
+        repository.save(NIGHT_FERRY)
+        repository.save(GLASS_HARBOUR)
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        repository.records.value.forEach { viewModel.toggleSelection(it.id) }
+        viewModel.showEditDialog()
+        assertNull(viewModel.edit.value)
     }
 
     @Test
@@ -76,5 +167,6 @@ class LibraryViewModelTest {
 
     private companion object {
         const val RECORD_ID = 7L
+        val DAY_FERRY = NIGHT_FERRY.copy(album = "Day Ferry")
     }
 }

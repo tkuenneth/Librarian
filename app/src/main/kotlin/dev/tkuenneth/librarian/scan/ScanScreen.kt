@@ -53,7 +53,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ProgressIndicatorDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -80,7 +79,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.tkuenneth.librarian.DialogButton
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.StatusBarProtection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
 
@@ -208,6 +209,7 @@ fun ScanScreen(
                         .padding(margin),
                 )
             }
+            StatusBarProtection()
         }
     }
 }
@@ -291,14 +293,11 @@ private fun ProgressCard(message: String, fraction: Float?, modifier: Modifier =
 private fun MessageDialog(message: String, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) }
-        },
+        confirmButton = { DialogButton(stringResource(R.string.dismiss), onDismiss) },
         text = { Text(message) },
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun RecordDialog(
     record: RecognizedRecord,
@@ -309,12 +308,8 @@ private fun RecordDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = onConfirm, shapes = ButtonDefaults.shapes()) { Text(confirmLabel) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, shapes = ButtonDefaults.shapes()) { Text(stringResource(R.string.dismiss)) }
-        },
+        confirmButton = { DialogButton(confirmLabel, onConfirm) },
+        dismissButton = { DialogButton(stringResource(R.string.dismiss), onDismiss) },
         text = {
             Column(
                 modifier = Modifier

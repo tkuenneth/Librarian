@@ -112,4 +112,12 @@ class FakeRecordRepository @Inject constructor() : RecordRepository {
             records.update { listOf(StoredRecord(it.size + 1L, record)) + it }
         }
     }
+
+    override suspend fun update(id: Long, record: RecognizedRecord): Boolean {
+        if (idOf(record).let { it != null && it != id }) return false
+        records.update { stored -> stored.map { if (it.id == id) it.copy(record = record) else it } }
+        return true
+    }
+
+    override suspend fun delete(ids: Set<Long>) = records.update { stored -> stored.filterNot { it.id in ids } }
 }

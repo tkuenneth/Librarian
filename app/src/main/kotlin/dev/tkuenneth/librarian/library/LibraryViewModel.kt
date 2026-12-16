@@ -21,27 +21,76 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.data.RecordRepository
+import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.StoredRecord
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+data class RecordEdit(val stored: StoredRecord, val alreadyStored: RecognizedRecord? = null)
 
 @HiltViewModel
 class LibraryViewModel @Inject constructor(
-    repository: RecordRepository,
+    private val repository: RecordRepository,
     private val selection: LibrarySelection,
 ) : ViewModel() {
 
-    val bands: StateFlow<List<BandSection>> = repository.records
+    val bands: StateFlow<List<BandSection>?> = repository.records
         .map { it.byBand() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), emptyList())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
 
     val selectedIds: StateFlow<Set<Long>> = selection.selectedIds
 
     val revealId: StateFlow<Long?> = selection.revealId
 
+    private val _deleteDialogVisible = MutableStateFlow(false)
+    val deleteDialogVisible: StateFlow<Boolean> = _deleteDialogVisible.asStateFlow()
+
+    private val _edit = MutableStateFlow<RecordEdit?>(null)
+    val edit: StateFlow<RecordEdit?> = _edit.asStateFlow()
+
     fun toggleSelection(id: Long) = selection.toggle(id)
+
+    fun clearSelection() = selection.clear()
+
+    fun showEditDialog() {
+        viewModelScope.launch {
+            val stored = repository.records.first().singleOrNull { it.id in selectedIds.value }
+            _edit.value = stored?.let { RecordEdit(it) }
+        }
+    }
+
+    fun dismissEditDialog() {
+        _edit.value = null
+    }
+
+    fun saveEdit(record: RecognizedRecord) {
+        val edit = _edit.value ?: return
+        viewModelScope.launch {
+            _edit.value = if (repository.update(edit.stored.id, record)) null else edit.copy(alreadyStored = record)
+        }
+    }
+
+    fun showDeleteDialog() {
+        _deleteDialogVisible.value = true
+    }
+
+    fun dismissDeleteDialog() {
+        _deleteDialogVisible.value = false
+    }
+
+    fun deleteSelected() {
+        val ids = selectedIds.value
+        dismissDeleteDialog()
+        clearSelection()
+        viewModelScope.launch { repository.delete(ids) }
+    }
 
     fun revealed() = selection.revealed()
 

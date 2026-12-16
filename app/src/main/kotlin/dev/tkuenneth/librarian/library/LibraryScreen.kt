@@ -16,6 +16,13 @@
 
 package dev.tkuenneth.librarian.library
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.BoundsTransform
+import androidx.compose.animation.animateBounds
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -24,25 +31,22 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlexBox
 import androidx.compose.foundation.layout.FlexWrap
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
@@ -56,10 +60,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
@@ -74,7 +81,10 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
+import dev.tkuenneth.librarian.DialogButton
+import dev.tkuenneth.librarian.LibrarianTopBar
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.scan.THUMBNAIL_SIDE
 import dev.tkuenneth.librarian.screenMargin
@@ -85,38 +95,87 @@ fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
     val bands by viewModel.bands.collectAsStateWithLifecycle()
     val selectedIds by viewModel.selectedIds.collectAsStateWithLifecycle()
     val revealId by viewModel.revealId.collectAsStateWithLifecycle()
+    val deleteDialogVisible by viewModel.deleteDialogVisible.collectAsStateWithLifecycle()
+    val edit by viewModel.edit.collectAsStateWithLifecycle()
     LibraryScreen(
         bands = bands,
         selectedIds = selectedIds,
         revealId = revealId,
+        edit = edit,
+        deleteDialogVisible = deleteDialogVisible,
         onToggleSelection = viewModel::toggleSelection,
+        onClearSelection = viewModel::clearSelection,
+        onEdit = viewModel::showEditDialog,
+        onSaveEdit = viewModel::saveEdit,
+        onDismissEdit = viewModel::dismissEditDialog,
+        onDelete = viewModel::showDeleteDialog,
+        onConfirmDelete = viewModel::deleteSelected,
+        onDismissDelete = viewModel::dismissDeleteDialog,
         onRevealed = viewModel::revealed,
     )
 }
 
 @Composable
 fun LibraryScreen(
-    bands: List<BandSection>,
+    bands: List<BandSection>?,
     selectedIds: Set<Long>,
     revealId: Long?,
+    edit: RecordEdit?,
+    deleteDialogVisible: Boolean,
     onToggleSelection: (Long) -> Unit,
+    onClearSelection: () -> Unit,
+    onEdit: () -> Unit,
+    onSaveEdit: (RecognizedRecord) -> Unit,
+    onDismissEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    onDismissDelete: () -> Unit,
     onRevealed: () -> Unit,
 ) {
-    Surface(modifier = Modifier.fillMaxSize()) {
-        if (bands.isEmpty()) {
-            EmptyLibrary()
-        } else {
-            BandSections(bands, selectedIds, revealId, onToggleSelection, onRevealed)
+    Scaffold(
+        modifier = Modifier.fillMaxSize(),
+        topBar = { LibrarianTopBar(selectedIds.size, onEdit, onDelete, onClearSelection) },
+        contentWindowInsets = WindowInsets.safeDrawing,
+    ) { innerPadding ->
+        if (bands != null) {
+            val fade = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
+            AnimatedContent(
+                targetState = bands,
+                transitionSpec = { fadeIn(fade) togetherWith fadeOut(fade) },
+                label = "library",
+                contentKey = { it.isEmpty() },
+            ) { shown ->
+                if (shown.isEmpty()) {
+                    EmptyLibrary(innerPadding)
+                } else {
+                    BandSections(shown, selectedIds, revealId, onToggleSelection, onRevealed, innerPadding)
+                }
+            }
         }
+    }
+    edit?.let { EditRecordDialog(it, onSaveEdit, onDismissEdit) }
+    if (deleteDialogVisible) {
+        DeleteDialog(selectedIds.size, onConfirmDelete, onDismissDelete)
     }
 }
 
 @Composable
-private fun EmptyLibrary() {
+private fun DeleteDialog(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(pluralStringResource(R.plurals.delete_records_title, count, count)) },
+        text = { Text(stringResource(R.string.delete_records_message)) },
+        confirmButton = { DialogButton(stringResource(R.string.delete), onConfirm) },
+        dismissButton = { DialogButton(stringResource(R.string.cancel), onDismiss) },
+    )
+}
+
+@Composable
+private fun EmptyLibrary(innerPadding: PaddingValues) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .safeDrawingPadding()
+            .padding(innerPadding)
             .padding(screenMargin()),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,6 +194,7 @@ private fun BandSections(
     revealId: Long?,
     onToggleSelection: (Long) -> Unit,
     onRevealed: () -> Unit,
+    contentPadding: PaddingValues,
 ) {
     val listState = rememberLazyListState()
     val revealRequester = remember { BringIntoViewRequester() }
@@ -150,13 +210,14 @@ private fun BandSections(
     }
     val selecting = selectedIds.isNotEmpty()
     val coverSize = coverSize()
+    val motionScheme = MaterialTheme.motionScheme
+    val coverMotion = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec() } }
     LazyColumn(
         state = listState,
         modifier = Modifier
             .fillMaxSize()
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             .padding(horizontal = screenMargin()),
-        contentPadding = WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical).asPaddingValues(),
+        contentPadding = contentPadding,
         verticalArrangement = Arrangement.spacedBy(BAND_SPACING),
     ) {
         items(
@@ -164,30 +225,40 @@ private fun BandSections(
             key = { it.records.first().record.artistKey },
             contentType = { BAND_CONTENT_TYPE },
         ) { section ->
-            Column(verticalArrangement = Arrangement.spacedBy(COVER_SPACING)) {
+            Column(
+                modifier = Modifier.animateItem(
+                    fadeInSpec = motionScheme.defaultEffectsSpec(),
+                    placementSpec = motionScheme.defaultSpatialSpec(),
+                    fadeOutSpec = motionScheme.defaultEffectsSpec(),
+                ),
+                verticalArrangement = Arrangement.spacedBy(COVER_SPACING),
+            ) {
                 BandName(section.band)
-                FlexBox(
-                    config = {
-                        wrap(FlexWrap.Wrap)
-                        gap(COVER_SPACING)
-                    },
-                ) {
-                    section.records.forEach { stored ->
-                        key(stored.id) {
-                            RecordTile(
-                                stored = stored,
-                                coverSize = coverSize,
-                                selected = stored.id in selectedIds,
-                                onClick = { if (selecting) onToggleSelection(stored.id) },
-                                onLongClick = { onToggleSelection(stored.id) },
-                                modifier = if (stored.id == revealId) {
-                                    Modifier
-                                        .bringIntoViewRequester(revealRequester)
-                                        .onSizeChanged { revealedTileSize = it }
-                                } else {
-                                    Modifier
-                                },
-                            )
+                LookaheadScope {
+                    FlexBox(
+                        config = {
+                            wrap(FlexWrap.Wrap)
+                            gap(COVER_SPACING)
+                        },
+                    ) {
+                        section.records.forEach { stored ->
+                            key(stored.id) {
+                                val moving = Modifier.animateBounds(this@LookaheadScope, boundsTransform = coverMotion)
+                                RecordTile(
+                                    stored = stored,
+                                    coverSize = coverSize,
+                                    selected = stored.id in selectedIds,
+                                    onClick = { if (selecting) onToggleSelection(stored.id) },
+                                    onLongClick = { onToggleSelection(stored.id) },
+                                    modifier = if (stored.id == revealId) {
+                                        moving
+                                            .bringIntoViewRequester(revealRequester)
+                                            .onSizeChanged { revealedTileSize = it }
+                                    } else {
+                                        moving
+                                    },
+                                )
+                            }
                         }
                     }
                 }
@@ -230,26 +301,27 @@ private fun RecordTile(
             .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .semantics { this.selected = selected },
     ) {
-        val ring = if (selected) {
-            Modifier
-                .border(RING_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
-                .border(RING_WIDTH + RING_INNER_LINE_WIDTH, MaterialTheme.colorScheme.onPrimary, MaterialTheme.shapes.medium)
-        } else {
-            Modifier
+        val ringAlpha by animateFloatAsState(
+            targetValue = if (selected) 1f else 0f,
+            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+            label = "selection ring",
+        )
+        Box(Modifier.size(coverSize)) {
+            Cover(stored.cover, Modifier.matchParentSize())
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .graphicsLayer { alpha = ringAlpha }
+                    .border(RING_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                    .border(RING_WIDTH + RING_INNER_LINE_WIDTH, MaterialTheme.colorScheme.onPrimary, MaterialTheme.shapes.medium),
+            )
         }
-        Cover(stored.cover, Modifier.size(coverSize).then(ring))
         Text(
             text = stored.record.album,
-            modifier = Modifier.padding(top = LABEL_PADDING),
+            modifier = Modifier.padding(vertical = LABEL_PADDING),
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = stringResource(stored.record.kind.label),
-            modifier = Modifier.padding(bottom = LABEL_PADDING),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
         )
     }
 }

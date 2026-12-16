@@ -25,6 +25,7 @@ import coil3.compose.AsyncImagePreviewHandler
 import coil3.compose.LocalAsyncImagePreviewHandler
 import com.android.tools.screenshot.PreviewTest
 import dev.tkuenneth.librarian.COMPACT_WIDTH
+import dev.tkuenneth.librarian.EXPANDED_WIDTH
 import dev.tkuenneth.librarian.EXPANDED_HEIGHT
 import dev.tkuenneth.librarian.LARGE_FONT
 import dev.tkuenneth.librarian.LibrarianTheme
@@ -39,6 +40,7 @@ import java.io.File
 private val COVER = File("cover.jpg")
 private const val COVER_COLOR = 0xFF7A5C3E.toInt()
 private const val LARGE_WIDTH = 1200
+private const val HEIGHT_ABOVE_A_KEYBOARD = 150
 
 private fun stored(id: Long, artist: String, album: String, kind: RecordKind) =
     StoredRecord(id, RecognizedRecord(artist, album, kind), COVER)
@@ -74,12 +76,51 @@ fun LibraryWithASelectedRecord() = Library(records, selectedIds = setOf(records.
 @Composable
 fun LibraryWithLargeFont() = Library(records)
 
+@PreviewTest
+@Phone
+@LowWindows
+@Preview(widthDp = COMPACT_WIDTH, heightDp = EXPANDED_HEIGHT, fontScale = LARGE_FONT)
+@Preview(widthDp = EXPANDED_WIDTH, heightDp = HEIGHT_ABOVE_A_KEYBOARD)
+@Composable
+fun EditingARecord() = Library(records, selectedIds = setOf(1), edit = RecordEdit(records.first()))
+
+@PreviewTest
+@Phone
+@Composable
+fun EditingARecordWithTheNamesOfAnother() =
+    Library(records, selectedIds = setOf(1), edit = RecordEdit(records.first(), alreadyStored = records.first().record))
+
+@PreviewTest
+@Phone
+@Composable
+fun DeletingRecords() = Library(records, selectedIds = setOf(1, 2), deleteDialogVisible = true)
+
 @OptIn(ExperimentalCoilApi::class)
 @Composable
-private fun Library(records: List<StoredRecord>, selectedIds: Set<Long> = emptySet()) {
+private fun Library(
+    records: List<StoredRecord>,
+    selectedIds: Set<Long> = emptySet(),
+    edit: RecordEdit? = null,
+    deleteDialogVisible: Boolean = false,
+) {
     LibrarianTheme {
         CompositionLocalProvider(LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(COVER_COLOR) }) {
-            LibraryScreen(bands = records.byBand(), selectedIds = selectedIds, revealId = null, onToggleSelection = {}, onRevealed = {})
+            LibraryScreen(
+                bands = records.byBand(),
+                selectedIds = selectedIds,
+                revealId = null,
+                edit = edit,
+                deleteDialogVisible = deleteDialogVisible,
+                onToggleSelection = {},
+                onClearSelection = {},
+                onEdit = {},
+                onSaveEdit = {},
+                onDismissEdit = {},
+                onDelete = {},
+                onConfirmDelete = {},
+                onDismissDelete = {},
+                onRevealed = {},
+            )
         }
     }
 }
