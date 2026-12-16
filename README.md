@@ -18,3 +18,9 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 - `ANDROID_SERIAL=<emulator> scripts/test_backup.sh` (backs up, reinstalls and restores the app on an emulator)
 - `ANDROID_SERIAL=<serial> scripts/test_records.py` (adds 20 test albums to the debug app, `--remove` deletes them; needs librsvg and ImageMagick)
 - `git tag 0.0.4 && git push origin 0.0.4` (GitHub builds, signs and publishes the APK of that tag)
+
+## License
+
+Licensed under the Apache License 2.0, see [LICENSE](LICENSE).
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for third-party components and their licenses.

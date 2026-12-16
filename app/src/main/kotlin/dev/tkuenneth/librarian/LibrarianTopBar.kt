@@ -48,7 +48,13 @@ import androidx.compose.ui.unit.IntSize
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibrarianTopBar(selectedCount: Int, onEdit: () -> Unit, onDelete: () -> Unit, onClearSelection: () -> Unit) {
+fun LibrarianTopBar(
+    selectedCount: Int,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onClearSelection: () -> Unit,
+    onShowAbout: () -> Unit,
+) {
     val motionScheme = MaterialTheme.motionScheme
     val fade = motionScheme.fastEffectsSpec<Float>()
     val resize = motionScheme.fastSpatialSpec<IntSize>()
@@ -77,6 +83,9 @@ fun LibrarianTopBar(selectedCount: Int, onEdit: () -> Unit, onDelete: () -> Unit
             }
             CapturedAnimatedVisibility(visible = selectedCount > 0, enter = enter, exit = exit) {
                 IconAction(R.drawable.ic_delete, R.string.delete, onDelete)
+            }
+            CapturedAnimatedVisibility(visible = selectedCount == 0, enter = enter, exit = exit) {
+                IconAction(R.drawable.ic_info, R.string.about, onShowAbout)
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(

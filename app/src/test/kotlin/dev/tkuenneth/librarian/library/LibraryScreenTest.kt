@@ -87,6 +87,8 @@ class LibraryScreenTest {
     private val edit = context.getString(R.string.edit)
     private val delete = context.getString(R.string.delete)
 
+    private val about = context.getString(R.string.about)
+
     private val twoRecords = listOf(StoredRecord(2, GLASS_HARBOUR), StoredRecord(1, NIGHT_FERRY))
     private val threeOfOneBand = listOf("Night Ferry", "Salt and Copper", "Windowsill").mapIndexed { index, album ->
         StoredRecord(index + 1L, NIGHT_FERRY.copy(album = album))
@@ -180,6 +182,26 @@ class LibraryScreenTest {
         composeTestRule.onNodeWithContentDescription(delete).assertDoesNotExist()
         composeTestRule.onNodeWithContentDescription(edit).assertDoesNotExist()
         composeTestRule.onNodeWithText(context.resources.getQuantityString(R.plurals.selected_count, 0, 0)).assertDoesNotExist()
+    }
+
+    @Test
+    fun theInfoAction_opensTheAboutSheet() {
+        show(twoRecords)
+        composeTestRule.onNodeWithText(context.getString(R.string.license_note)).assertDoesNotExist()
+        composeTestRule.onNodeWithContentDescription(about).performClick()
+        composeTestRule.onNodeWithText(context.getString(R.string.license_note)).assertIsDisplayed()
+    }
+
+    @Test
+    fun anEmptyLibrary_hasTheInfoActionToo() {
+        show(emptyList())
+        composeTestRule.onNodeWithContentDescription(about).assertIsDisplayed()
+    }
+
+    @Test
+    fun duringASelection_theInfoActionMakesRoomForTheActionsOfTheSelection() {
+        show(twoRecords, selectedIds = setOf(1L))
+        composeTestRule.onNodeWithContentDescription(about).assertDoesNotExist()
     }
 
     @Test

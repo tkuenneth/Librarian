@@ -17,14 +17,12 @@
 package dev.tkuenneth.librarian.scan
 
 import android.Manifest
-import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -87,6 +85,7 @@ import dev.tkuenneth.librarian.SingleBadge
 import dev.tkuenneth.librarian.StatusBarProtection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
+import dev.tkuenneth.librarian.startActivityCatching
 import kotlinx.coroutines.flow.filter
 
 @Composable
@@ -347,11 +346,10 @@ private fun Context.hasCameraPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
 private fun Context.openAppSettings() {
-    try {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts(PACKAGE_SCHEME, packageName, null)))
-    } catch (_: ActivityNotFoundException) {
-        Toast.makeText(this, R.string.settings_not_found, Toast.LENGTH_LONG).show()
-    }
+    startActivityCatching(
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts(PACKAGE_SCHEME, packageName, null)),
+        R.string.settings_not_found,
+    )
 }
 
 private const val PACKAGE_SCHEME = "package"

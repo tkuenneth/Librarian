@@ -7,6 +7,15 @@
     <string name="camera_permission_denied">Camera access is turned off. You can allow it in the settings of Librarian.</string>
     <string name="open_settings">Open settings</string>
     <string name="settings_not_found">The settings could not be opened</string>
+    <string name="about">About</string>
+    <string name="version_format">Version %1$s (%2$d)</string>
+    <string name="copyright" translatable="false">Copyright © 2026 Thomas Künneth</string>
+    <string name="license_note">Licensed under the Apache License 2.0.</string>
+    <string name="third_party_note">Uses Material Symbols icons (Apache License 2.0).</string>
+    <string name="open_source_licenses">Open source licenses</string>
+    <string name="source_code">Source code and contributors</string>
+    <string name="source_code_url" translatable="false">https://github.com/tkuenneth/Librarian</string>
+    <string name="something_went_wrong">Something went wrong</string>
     <string name="library_empty">Nothing scanned yet</string>
     <plurals name="selected_count">
         <item quantity="one">%d selected</item>

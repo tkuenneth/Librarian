@@ -55,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +85,7 @@ import coil3.compose.AsyncImage
 import dev.tkuenneth.librarian.DialogButton
 import dev.tkuenneth.librarian.LibrarianTopBar
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.about.AboutBottomSheet
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.record.RecordKind
 import dev.tkuenneth.librarian.record.StoredRecord
@@ -134,9 +136,12 @@ fun LibraryScreen(
     onDismissDelete: () -> Unit,
     onRevealed: () -> Unit,
 ) {
+    var showAbout by rememberSaveable { mutableStateOf(false) }
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        topBar = { LibrarianTopBar(selectedIds.size, onEdit, onDelete, onClearSelection) },
+        topBar = {
+            LibrarianTopBar(selectedIds.size, onEdit, onDelete, onClearSelection, onShowAbout = { showAbout = true })
+        },
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
         if (bands != null) {
@@ -158,6 +163,9 @@ fun LibraryScreen(
     edit?.let { EditRecordDialog(it, onSaveEdit, onDismissEdit) }
     if (deleteDialogVisible) {
         DeleteDialog(selectedIds.size, onConfirmDelete, onDismissDelete)
+    }
+    if (showAbout) {
+        AboutBottomSheet(onDismissRequest = { showAbout = false })
     }
 }
 

@@ -1,0 +1,14 @@
+{
+  "uniqueId": "org.chromium.libyuv:libyuv",
+  "developers": [
+    {
+      "name": "The LibYuv Project Authors"
+    }
+  ],
+  "description": "libyuv is an open source project that includes YUV scaling and conversion functionality.",
+  "name": "libyuv",
+  "website": "https://chromium.googlesource.com/libyuv/libyuv",
+  "licenses": [
+    "libyuv"
+  ]
+}

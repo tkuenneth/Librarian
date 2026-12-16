@@ -29,8 +29,10 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.waitUntilAtLeastOneExists
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
@@ -202,6 +204,19 @@ class LibrarianAppTest {
     }
 
     @Test
+    fun theAboutSheetAndTheLicences_surviveARecreation() {
+        composeTestRule.onNodeWithText(library).performClick()
+        action(R.string.about).performClick()
+        button(R.string.open_source_licenses).performScrollTo().performClick()
+        composeTestRule.waitUntilAtLeastOneExists(hasText(A_LISTED_LIBRARY), LIBRARIES_TIMEOUT_MILLIS)
+
+        composeTestRule.activityRule.scenario.recreate()
+
+        button(R.string.license_note).assertExists()
+        composeTestRule.waitUntilAtLeastOneExists(hasText(A_LISTED_LIBRARY), LIBRARIES_TIMEOUT_MILLIS)
+    }
+
+    @Test
     fun backOnLibrary_returnsToScan() {
         composeTestRule.onNodeWithText(library).performClick()
         composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
@@ -214,5 +229,7 @@ class LibrarianAppTest {
 
     private companion object {
         const val NEW_BAND = "The Tin Lanterns"
+        const val A_LISTED_LIBRARY = "AboutLibraries Core Library"
+        const val LIBRARIES_TIMEOUT_MILLIS = 10_000L
     }
 }

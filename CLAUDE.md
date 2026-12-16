@@ -56,6 +56,16 @@ file carries everything a session needs. It is the only place for working rules 
   button beside the fields exchanges their texts; nothing is stored before *Save*, and names another
   record already has are refused in the dialog. *Delete* asks in an `AlertDialog` first and removes the
   records and their cover files. Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
+- The *Library*'s app bar has an info button while nothing is selected. It opens the **About** sheet, ported
+  from TKMiniMusic (`about/`): icon, version, licence, *Open source licenses* and *Source code and
+  contributors*. The sheets' own `statusBarsPadding()` and empty `contentWindowInsets` are deliberate:
+  the content scrolls behind the navigation bar, fades over the bar's height and ends above it.
+  `AboutSheetsOnDeviceTest` guards this.
+- The licences page is **AboutLibraries**. `generateAboutLibrariesConfig` in `app/build.gradle.kts` feeds
+  it two things the dependencies' metadata lacks: the folders in `third_party/`, and one entry per
+  component from the notice files inside the Android libraries (LiteRT, LiteRT-LM and Google's Play
+  libraries bundle code whose licences must ship with the app). After a dependency update, look for
+  libraries that bundle such a file under a new name.
 - The Library's changes are animated with the theme's motion scheme: bands with `animateItem`, covers
   with `animateBounds` (they are not direct list items), the ring, the app bar and the switch to the
   empty text. `bands` is null until the database has answered, so the empty text never flashes.

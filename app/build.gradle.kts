@@ -1,3 +1,8 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+import java.util.UUID
+import java.util.zip.ZipFile
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -5,6 +10,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.androidx.room)
+    alias(libs.plugins.aboutLibraries.android)
 }
 
 room3 {
@@ -49,6 +55,11 @@ android {
         animationsDisabled = true
         unitTests {
             isIncludeAndroidResources = true
+            all { test ->
+                test.inputs.dir(rootProject.file("third_party"))
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                    .withPropertyName("thirdPartyLicenses")
+            }
         }
         screenshotTests.create("screenshotTest") {
             engineVersion = libs.versions.screenshot.get()
@@ -56,6 +67,7 @@ android {
             dependencies {
                 implementation(libs.androidx.ui.tooling)
                 implementation(libs.screenshot.validation.api)
+                implementation(libs.androidx.ui.test)
             }
         }
     }
@@ -75,6 +87,98 @@ kotlin {
     jvmToolchain(21)
 }
 
+abstract class GenerateAboutLibrariesConfig : DefaultTask() {
+
+    @get:InputDirectory
+    @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val thirdParty: DirectoryProperty
+
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val androidLibraries: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val config: DirectoryProperty
+
+    @TaskAction
+    fun generate() {
+        val libraries = config.get().dir("libraries").asFile
+        val licenses = config.get().dir("licenses").asFile
+        config.get().asFile.deleteRecursively()
+        libraries.mkdirs()
+        licenses.mkdirs()
+        thirdParty.get().asFile.listFiles(File::isDirectory).orEmpty().forEach { component ->
+            File(component, LIBRARY).copyTo(File(libraries, "${component.name}.json"))
+            val text = component.listFiles { file -> file.isFile && !file.isHidden && file.name !in setOf(LIBRARY, LICENSE) }.orEmpty().single()
+            val details = JsonSlurper().parse(File(component, LICENSE)) as Map<*, *>
+            File(licenses, "${component.name}.json").writeText(JsonOutput.toJson(details + ("content" to text.readText())))
+        }
+        val noticesByComponent = androidLibraries.files.flatMap(::bundledNotices).groupBy(Notice::component).toSortedMap()
+        noticesByComponent.entries.forEachIndexed { index, (component, notices) ->
+            val texts = notices.map(Notice::text).distinctBy { it.split(Regex("\\s+")) }
+            val hashes = texts.map { text ->
+                val hash = "notice-${UUID.nameUUIDFromBytes(text.toByteArray())}"
+                File(licenses, "$hash.json").writeText(JsonOutput.toJson(mapOf("hash" to hash, "name" to NOTICE_NAME, "content" to text)))
+                hash
+            }
+            val library = mapOf("uniqueId" to "third-party-notice:$component", "name" to component, "licenses" to hashes)
+            File(libraries, "notice-$index.json").writeText(JsonOutput.toJson(library))
+        }
+    }
+
+    private fun bundledNotices(androidLibrary: File): List<Notice> = ZipFile(androidLibrary).use { archive ->
+        fun read(name: String) = archive.getEntry(name)?.let { entry -> archive.getInputStream(entry).use { it.readBytes() } }
+        val index = read("third_party_licenses.json")
+        if (index != null) {
+            val texts = checkNotNull(read("third_party_licenses.txt")) { "${androidLibrary.name} has no license texts" }
+            (JsonSlurper().parse(index) as Map<*, *>).map { (component, position) ->
+                val (start, length) = (position as Map<*, *>).let { it["start"] as Int to it["length"] as Int }
+                Notice(component.toString(), texts.decodeToString(start, start + length).trim('\n'))
+            }
+        } else {
+            read("THIRD_PARTY_NOTICE.txt")?.decodeToString()?.let(::splitByComponent).orEmpty()
+        }
+    }
+
+    private fun splitByComponent(notices: String): List<Notice> {
+        val text = "\n\n" + notices.replace("\r\n", "\n").replace(Regex("[ \\t]+\n"), "\n")
+        val separator = if (SEPARATOR_LINE in text) SEPARATOR_LINE else COMPONENT_HEADING
+        return text.split(separator).map { it.trim('\n') }.filter(String::isNotEmpty).map {
+            Notice(it.substringBefore('\n').removeSuffix(":"), it.substringAfter('\n').trim('\n'))
+        }
+    }
+
+    private data class Notice(val component: String, val text: String)
+
+    private companion object {
+        const val LIBRARY = "library.json"
+        const val LICENSE = "license.json"
+        const val NOTICE_NAME = "Third-party notice"
+        val SEPARATOR_LINE = Regex("\n={17}\n")
+        val COMPONENT_HEADING = Regex("(?:\n{3,}(?=\\S[^\n]*:\n\n)|\n\n(?=\\S[^\n]*:\n\n\n))(?!From |Files:)")
+    }
+}
+
+val generateAboutLibrariesConfig = tasks.register<GenerateAboutLibrariesConfig>("generateAboutLibrariesConfig") {
+    thirdParty = rootProject.layout.projectDirectory.dir("third_party")
+    config = layout.buildDirectory.dir("generated/aboutLibrariesConfig")
+}
+
+androidComponents {
+    onVariants(selector().withName("release")) { variant ->
+        val androidLibraries = variant.runtimeConfiguration.incoming.artifactView {
+            attributes { attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "aar") }
+        }.files
+        generateAboutLibrariesConfig.configure { this.androidLibraries.from(androidLibraries) }
+    }
+}
+
+aboutLibraries {
+    collect {
+        configPath = generateAboutLibrariesConfig.flatMap { it.config }
+    }
+}
+
 dependencies {
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
@@ -87,6 +191,8 @@ dependencies {
     implementation(libs.androidx.material3.adaptive.navigation.suite)
     implementation(libs.androidx.ui.tooling.preview)
     implementation(libs.coil.compose)
+    implementation(libs.aboutlibraries.core)
+    implementation(libs.aboutlibraries.compose.m3)
     debugImplementation(libs.androidx.ui.tooling)
     debugImplementation(libs.androidx.ui.test.manifest)
 
@@ -141,4 +247,6 @@ dependencies {
     androidTestImplementation(libs.androidx.test.rules)
     androidTestImplementation(libs.androidx.lifecycle.runtime.testing)
     androidTestImplementation(libs.truth)
+    androidTestImplementation(platform(libs.androidx.compose.bom))
+    androidTestImplementation(libs.androidx.ui.test.junit4)
 }
