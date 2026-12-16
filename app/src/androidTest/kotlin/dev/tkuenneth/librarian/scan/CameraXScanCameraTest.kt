@@ -23,7 +23,13 @@ import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.view.Surface
+import androidx.camera.core.CameraControl
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.lifecycle.awaitInstance
 import androidx.core.graphics.get
 import androidx.core.graphics.scale
 import androidx.lifecycle.Lifecycle
@@ -39,8 +45,10 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.guava.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.junit.Rule
 import org.junit.Test
@@ -132,6 +140,24 @@ class CameraXScanCameraTest {
         assertThat(frame.width.toFloat() / frame.height)
             .isWithin(PROPORTION_TOLERANCE)
             .of(PREVIEW_HEIGHT.toFloat() / PREVIEW_WIDTH)
+    }
+
+    @Test
+    fun focusing_replacesTheFocusThatWasRunning() {
+        val replaced = showing(MutableStateFlow(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))) {
+            camera.frames.first()
+            withContext(Dispatchers.Main) {
+                val running = ProcessCameraProvider.awaitInstance(context)
+                    .bindToLifecycle(TestLifecycleOwner(Lifecycle.State.RESUMED), CameraSelector.DEFAULT_BACK_CAMERA)
+                    .cameraControl
+                    .startFocusAndMetering(
+                        FocusMeteringAction.Builder(SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(0f, 0f)).build()
+                    )
+                camera.focus()
+                runCatching { running.await() }.exceptionOrNull()
+            }
+        }
+        assertThat(replaced).isInstanceOf(CameraControl.OperationCanceledException::class.java)
     }
 
     @Test

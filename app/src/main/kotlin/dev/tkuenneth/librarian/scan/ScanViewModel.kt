@@ -17,6 +17,8 @@
 package dev.tkuenneth.librarian.scan
 
 import androidx.camera.core.SurfaceRequest
+import androidx.camera.viewfinder.core.FocusState
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -27,10 +29,12 @@ import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
@@ -39,6 +43,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+data class TapFocus(val position: Offset, val isFocused: Boolean)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -55,6 +61,10 @@ class ScanViewModel @Inject constructor(
     private val overlay = MutableStateFlow<ScanState?>(null)
     private var waitingForPicture: Job? = null
 
+    private val _tapFocus = MutableStateFlow<TapFocus?>(null)
+    val tapFocus: StateFlow<TapFocus?> = _tapFocus.asStateFlow()
+    private var tapFocusRelease: Job? = null
+
     val state: StateFlow<ScanState> = modelStore.state.flatMapLatest { model ->
         when (model) {
             ModelState.Missing -> flowOf(ScanState.ModelMissing)
@@ -69,8 +79,23 @@ class ScanViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScanState.ModelStarting)
 
-    suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) =
+    suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) {
+        _tapFocus.value = null
         camera.show(lifecycleOwner, viewfinders)
+    }
+
+    fun tapToFocus(position: Offset, focusState: Int) {
+        if (focusState == FocusState.STARTED) {
+            tapFocusRelease?.cancel()
+            _tapFocus.value = TapFocus(position, isFocused = false)
+            tapFocusRelease = viewModelScope.launch {
+                delay(TAP_FOCUS_MILLIS)
+                _tapFocus.value = null
+            }
+        } else if (_tapFocus.value?.position == position) {
+            _tapFocus.value = if (focusState == FocusState.FOCUSED) TapFocus(position, isFocused = true) else null
+        }
+    }
 
     fun downloadModel() {
         viewModelScope.launch { modelStore.download() }
@@ -81,6 +106,7 @@ class ScanViewModel @Inject constructor(
         overlay.value = ScanState.Recognizing
         waitingForPicture = viewModelScope.launch {
             overlay.value = try {
+                focus()
                 val picture = camera.frames.first()
                 waitingForPicture = null
                 val recognition = recognizer.recognize(picture, knownArtists())
@@ -127,6 +153,11 @@ class ScanViewModel @Inject constructor(
         }
     }
 
+    private suspend fun focus() {
+        val tapped = tapFocus.first { it == null || it.isFocused }
+        if (tapped == null) camera.focus()
+    }
+
     private suspend fun knownArtists(): List<String> =
         records.records.first().map { it.record }.distinctBy { it.artistKey }.map { it.artist }
 
@@ -142,3 +173,5 @@ class ScanViewModel @Inject constructor(
         const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }
+
+internal const val TAP_FOCUS_MILLIS = 2_000L

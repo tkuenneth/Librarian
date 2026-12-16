@@ -18,6 +18,7 @@ package dev.tkuenneth.librarian.scan
 
 import android.content.Context
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
@@ -74,6 +75,7 @@ class ScanScreenTest {
         hasCameraPermission: Boolean = true,
         cameraPermanentlyDenied: Boolean = false,
         insets: WindowInsetsCompat = WindowInsetsCompat.Builder().build(),
+        tapFocus: TapFocus? = null,
     ) {
         composeTestRule.setContent {
             DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) { LibrarianTheme {
@@ -82,9 +84,11 @@ class ScanScreenTest {
                     cameraPermanentlyDenied = cameraPermanentlyDenied,
                     surfaceRequest = null,
                     state = state,
+                    tapFocus = tapFocus,
                     onRequestCameraPermission = { events += PERMISSION },
                     onOpenSettings = { events += SETTINGS },
                     onViewfinderSize = {},
+                    onTapToFocus = { _, _ -> },
                     onDownloadModel = { events += DOWNLOAD },
                     onCapture = { events += CAPTURE },
                     onSave = { events += SAVE },
@@ -259,6 +263,20 @@ class ScanScreenTest {
     }
 
     @Test
+    fun aTappedSpot_isMarkedWhereItWasTapped() {
+        show(ScanState.Ready, tapFocus = TapFocus(TAPPED, isFocused = false))
+        val ring = composeTestRule.onNodeWithTag(FOCUS_TAG).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertEquals(TAPPED.x, ring.center.x, PIXEL)
+        assertEquals(TAPPED.y, ring.center.y, PIXEL)
+    }
+
+    @Test
+    fun withoutATap_noSpotIsMarked() {
+        show(ScanState.Ready)
+        composeTestRule.onNodeWithTag(FOCUS_TAG).assertDoesNotExist()
+    }
+
+    @Test
     fun whenReady_thereIsNoDialog() {
         show(ScanState.Ready)
         composeTestRule.onNode(isDialog()).assertDoesNotExist()
@@ -278,6 +296,8 @@ class ScanScreenTest {
     }
 
     private companion object {
+        val TAPPED = Offset(120f, 200f)
+        const val PIXEL = 1f
         const val HALF = 0.5f
         const val SHOW = "show"
         const val CAPTURE = "capture"

@@ -212,6 +212,7 @@ dependencies {
     implementation(libs.androidx.camera.camera2)
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.compose)
+    implementation(libs.kotlinx.coroutines.guava)
     constraints {
         implementation(libs.guava) {
             because("CameraX 1.7.0 asks for Guava 33.2.1, which lacks the j2objc annotations R8 needs (google/guava#7397)")

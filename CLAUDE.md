@@ -93,6 +93,10 @@ file carries everything a session needs. It is the only place for working rules 
   seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests. Preview and analysis share one
   `ViewPort`, so the analysis frame's `cropRect` is what the preview shows; a frame is only converted
   after a press on the FAB, and leaving Scan or the app before the picture is taken ends the capture.
+  A press first focuses on the centre (`startFocusAndMetering`, autofocus only) and takes the next frame
+  once CameraX reports the result, focused or not. A tap on the preview focuses there through the
+  viewfinder's own `isTapToFocusEnabled`; `ScanViewModel.tapFocus` feeds the ring and lets a press within
+  its 2 seconds (Thomas) keep the tapped focus. Outside these, CameraX's continuous autofocus runs.
   The camera stays bound while Scan shows: `rememberDisplayRotation` listens to the display, a half turn
   only updates the use cases' target rotation, and another size or a quarter turn binds a new
   `SessionConfig`, which replaces the old one. `CameraXScanCameraTest` proves this with the emulator's
@@ -147,7 +151,8 @@ file carries everything a session needs. It is the only place for working rules 
 ## Commands
 
 - `./gradlew :app:testDebugUnitTest` (all JVM tests, Robolectric included)
-- `./gradlew :app:lintDebug`
+- `./gradlew :app:lintDebug` (on its own, never in one Gradle call with tests or a release build: they
+  get in each other's way and lint crashes)
 - `ANDROID_SERIAL=<emulator> ./gradlew :app:connectedDebugAndroidTest` (the Room and camera tests,
   emulator only)
 - `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the screens with their reference

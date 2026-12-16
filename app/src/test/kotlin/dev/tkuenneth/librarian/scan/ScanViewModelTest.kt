@@ -17,6 +17,10 @@
 package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
+import androidx.camera.viewfinder.core.FocusState
+import androidx.compose.ui.geometry.Offset
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.testing.TestLifecycleOwner
 import dev.tkuenneth.librarian.data.LibrarySelection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.FakeModelStore
@@ -28,11 +32,13 @@ import dev.tkuenneth.librarian.testsupport.MainDispatcherRule
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -53,7 +59,7 @@ class ScanViewModelTest {
     private val recognizer = FakeRecordRecognizer().apply { cover = frame }
     private val repository = FakeRecordRepository()
     private val selection = LibrarySelection()
-    private val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
+    private val viewModel by lazy { ScanViewModel(camera, modelStore, recognizer, repository, selection) }
 
     private fun TestScope.observe() {
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.state.collect() }
@@ -272,7 +278,110 @@ class ScanViewModelTest {
         assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
     }
 
+    @Test
+    fun aPress_focusesBeforeThePictureIsTaken() = runTest {
+        camera.focusGate.value = false
+        observeWithModel()
+        viewModel.capture()
+        assertEquals(1, camera.focusRequests)
+        assertEquals(ScanState.Recognizing, viewModel.state.value)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+        camera.focusGate.value = true
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun notWaitingForTheFocusAnyMore_endsTheCapture() = runTest {
+        camera.focusGate.value = false
+        observeWithModel()
+        viewModel.capture()
+        viewModel.stopWaitingForPicture()
+        camera.focusGate.value = true
+        assertEquals(ScanState.Ready, viewModel.state.value)
+        assertEquals(0, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aTap_isShownUntilItsFocusIsReleased() = runTest {
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        assertEquals(TapFocus(TAPPED, isFocused = false), viewModel.tapFocus.value)
+        viewModel.tapToFocus(TAPPED, FocusState.FOCUSED)
+        testScheduler.advanceTimeBy(TAP_FOCUS_MILLIS)
+        assertEquals(TapFocus(TAPPED, isFocused = true), viewModel.tapFocus.value)
+        testScheduler.advanceTimeBy(1)
+        assertNull(viewModel.tapFocus.value)
+    }
+
+    @Test
+    fun aTapThatCannotFocus_isNotShownAnyMore() = runTest {
+        listOf(FocusState.NOT_FOCUSED, FocusState.FAILED).forEach { result ->
+            viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+            viewModel.tapToFocus(TAPPED, result)
+            assertNull(viewModel.tapFocus.value)
+        }
+    }
+
+    @Test
+    fun theLateResultOfAnEarlierTap_doesNotChangeTheLatestOne() = runTest {
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        testScheduler.advanceTimeBy(TAP_FOCUS_MILLIS / 2)
+        viewModel.tapToFocus(TAPPED_LATER, FocusState.STARTED)
+        viewModel.tapToFocus(TAPPED, FocusState.FAILED)
+        testScheduler.advanceTimeBy(TAP_FOCUS_MILLIS)
+        assertEquals(TapFocus(TAPPED_LATER, isFocused = false), viewModel.tapFocus.value)
+    }
+
+    @Test
+    fun aPressAfterATap_keepsTheTappedFocus() = runTest {
+        observeWithModel()
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        viewModel.tapToFocus(TAPPED, FocusState.FOCUSED)
+        viewModel.capture()
+        assertEquals(0, camera.focusRequests)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aPressDuringATapsFocus_waitsForItsResult() = runTest {
+        observeWithModel()
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        viewModel.capture()
+        assertEquals(0, camera.frames.subscriptionCount.value)
+        viewModel.tapToFocus(TAPPED, FocusState.FOCUSED)
+        assertEquals(0, camera.focusRequests)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aPressAfterATapThatCannotFocus_focusesItself() = runTest {
+        observeWithModel()
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        viewModel.capture()
+        viewModel.tapToFocus(TAPPED, FocusState.NOT_FOCUSED)
+        assertEquals(1, camera.focusRequests)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun aPressDuringATapWithoutAResult_focusesItselfOnceTheTapIsOver() = runTest {
+        observeWithModel()
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        viewModel.capture()
+        testScheduler.advanceTimeBy(TAP_FOCUS_MILLIS + 1)
+        assertEquals(1, camera.focusRequests)
+        assertEquals(1, camera.frames.subscriptionCount.value)
+    }
+
+    @Test
+    fun showingTheCameraAgain_forgetsTheTap() = runTest {
+        viewModel.tapToFocus(TAPPED, FocusState.STARTED)
+        viewModel.showCamera(TestLifecycleOwner(Lifecycle.State.RESUMED), emptyFlow())
+        assertNull(viewModel.tapFocus.value)
+    }
+
     private companion object {
+        val TAPPED = Offset(120f, 340f)
+        val TAPPED_LATER = Offset(500f, 60f)
         const val FRAME_SIZE = 2
         const val HALF = 0.5f
         const val MODEL_PATH = "/models/gemma.litertlm"

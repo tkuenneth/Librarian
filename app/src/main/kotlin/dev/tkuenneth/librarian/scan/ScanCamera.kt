@@ -21,11 +21,15 @@ import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.util.Rational
 import android.util.Size
+import androidx.camera.core.Camera
+import androidx.camera.core.CameraControl
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.core.SessionConfig
+import androidx.camera.core.SurfaceOrientedMeteringPointFactory
 import androidx.camera.core.SurfaceRequest
 import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -45,6 +49,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.guava.await
 
 data class Viewfinder(val width: Int, val height: Int, val rotation: Int)
 
@@ -55,6 +60,7 @@ interface ScanCamera {
     val surfaceRequest: StateFlow<SurfaceRequest?>
     val frames: Flow<Bitmap>
     suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>)
+    suspend fun focus()
 }
 
 class CameraXScanCamera @Inject constructor(
@@ -63,6 +69,8 @@ class CameraXScanCamera @Inject constructor(
 
     private val _surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
     override val surfaceRequest: StateFlow<SurfaceRequest?> = _surfaceRequest.asStateFlow()
+
+    private var camera: Camera? = null
 
     private val preview = Preview.Builder().build().apply {
         setSurfaceProvider { request -> _surfaceRequest.value = request }
@@ -99,13 +107,25 @@ class CameraXScanCamera @Inject constructor(
                 analysis.targetRotation = viewfinder.rotation
                 if (bound?.first?.showsTheSameAreaAs(viewfinder) != true) {
                     val session = session(viewfinder)
-                    cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, session)
+                    camera = cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, session)
                     bound = viewfinder to session
                 }
             }
         } finally {
             bound?.let { (_, session) -> cameraProvider.unbind(session) }
+            camera = null
             _surfaceRequest.value = null
+        }
+    }
+
+    override suspend fun focus() {
+        val cameraControl = camera?.cameraControl ?: return
+        val center = SurfaceOrientedMeteringPointFactory(1f, 1f).createPoint(CENTER, CENTER)
+        val action = FocusMeteringAction.Builder(center, FocusMeteringAction.FLAG_AF).build()
+        try {
+            cameraControl.startFocusAndMetering(action).await()
+        } catch (_: CameraControl.OperationCanceledException) {
+        } catch (_: IllegalArgumentException) {
         }
     }
 
@@ -118,6 +138,7 @@ class CameraXScanCamera @Inject constructor(
 
     private companion object {
         val ANALYSIS_SIZE = Size(1920, 1440)
+        const val CENTER = 0.5f
     }
 }
 

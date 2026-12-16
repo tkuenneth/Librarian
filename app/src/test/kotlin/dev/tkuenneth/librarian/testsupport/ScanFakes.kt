@@ -44,6 +44,14 @@ class FakeScanCamera @Inject constructor() : ScanCamera {
     val viewfinders = mutableListOf<Viewfinder>()
     var isShown = false
         private set
+    val focusGate = MutableStateFlow(true)
+    var focusRequests = 0
+        private set
+
+    override suspend fun focus() {
+        focusRequests++
+        focusGate.first { it }
+    }
 
     override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) {
         shownTo += lifecycleOwner

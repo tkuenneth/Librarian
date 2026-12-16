@@ -30,15 +30,19 @@ import androidx.camera.compose.CameraXViewfinder
 import androidx.camera.core.SurfaceRequest
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -62,7 +66,10 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -71,6 +78,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.round
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -121,14 +129,17 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
     }
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val tapFocus by viewModel.tapFocus.collectAsStateWithLifecycle()
     ScanScreen(
         hasCameraPermission = hasCameraPermission,
         cameraPermanentlyDenied = cameraPermanentlyDenied,
         surfaceRequest = surfaceRequest,
         state = state,
+        tapFocus = tapFocus,
         onRequestCameraPermission = { permissionRequest.launch(Manifest.permission.CAMERA) },
         onOpenSettings = { context.openAppSettings() },
         onViewfinderSize = { viewfinderSize = it },
+        onTapToFocus = viewModel::tapToFocus,
         onDownloadModel = viewModel::downloadModel,
         onCapture = viewModel::capture,
         onSave = viewModel::save,
@@ -147,9 +158,11 @@ fun ScanScreen(
     cameraPermanentlyDenied: Boolean,
     surfaceRequest: SurfaceRequest?,
     state: ScanState,
+    tapFocus: TapFocus?,
     onRequestCameraPermission: () -> Unit,
     onOpenSettings: () -> Unit,
     onViewfinderSize: (IntSize) -> Unit,
+    onTapToFocus: (Offset, Int) -> Unit,
     onDownloadModel: () -> Unit,
     onCapture: () -> Unit,
     onSave: () -> Unit,
@@ -170,8 +183,17 @@ fun ScanScreen(
         ) {
             if (hasCameraPermission) {
                 surfaceRequest?.let { request ->
-                    CameraXViewfinder(surfaceRequest = request, modifier = Modifier.fillMaxSize())
+                    CameraXViewfinder(
+                        surfaceRequest = request,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .testTag(VIEWFINDER_TAG),
+                        isTapToFocusEnabled = true,
+                        onTapToFocus = onTapToFocus,
+                        autoCancelDurationMillis = TAP_FOCUS_MILLIS,
+                    )
                 }
+                tapFocus?.let { FocusRing(it) }
                 val overlayModifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(innerPadding)
@@ -342,6 +364,29 @@ private fun RecordDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FocusRing(focus: TapFocus) {
+    val scale by animateFloatAsState(
+        targetValue = if (focus.isFocused) FOCUSED_RING_SCALE else 1f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+    )
+    Box(
+        modifier = Modifier
+            .absoluteOffset {
+                val radius = FOCUS_RING_SIZE.toPx() / 2
+                (focus.position - Offset(radius, radius)).round()
+            }
+            .testTag(FOCUS_TAG)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .size(FOCUS_RING_SIZE)
+            .border(FOCUS_RING_WIDTH, Color.White, CircleShape)
+    )
+}
+
 private fun Context.hasCameraPermission(): Boolean =
     ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
 
@@ -353,4 +398,9 @@ private fun Context.openAppSettings() {
 }
 
 private const val PACKAGE_SCHEME = "package"
+private val FOCUS_RING_SIZE = 56.dp
+private val FOCUS_RING_WIDTH = 2.dp
+private const val FOCUSED_RING_SCALE = 0.8f
 internal const val RECOGNIZING_TAG = "recognizing"
+internal const val VIEWFINDER_TAG = "viewfinder"
+internal const val FOCUS_TAG = "focus"
