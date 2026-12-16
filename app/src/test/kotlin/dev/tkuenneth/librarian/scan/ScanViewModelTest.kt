@@ -223,6 +223,17 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun theModel_isToldEveryKnownArtistOnceAndTheLatestFirst() = runTest {
+        repository.save(NIGHT_FERRY)
+        repository.save(NIGHT_FERRY.copy(artist = NIGHT_FERRY.artist.uppercase(), album = GLASS_HARBOUR.album))
+        repository.save(NIGHT_FERRY.copy(album = NIGHT_FERRY.album.reversed()))
+        repository.save(GLASS_HARBOUR)
+        observeWithModel()
+        recognize(null)
+        assertEquals(listOf(GLASS_HARBOUR.artist, NIGHT_FERRY.artist), recognizer.knownArtists)
+    }
+
+    @Test
     fun aRecognizedCover_isSavedWithTheRecord() = runTest {
         observeWithModel()
         recognize(NIGHT_FERRY)

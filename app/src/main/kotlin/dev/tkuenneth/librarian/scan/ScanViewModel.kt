@@ -79,7 +79,7 @@ class ScanViewModel @Inject constructor(
         overlay.value = ScanState.Recognizing
         viewModelScope.launch {
             overlay.value = try {
-                val recognition = recognizer.recognize(camera.frames.first())
+                val recognition = recognizer.recognize(camera.frames.first(), knownArtists())
                 when {
                     recognition == null -> ScanState.NotRecognized
                     records.contains(recognition.record) -> ScanState.Stored(recognition.record, recognition.cover)
@@ -114,6 +114,9 @@ class ScanViewModel @Inject constructor(
     }
 
     override fun onCleared() = recognizer.close()
+
+    private suspend fun knownArtists(): List<String> =
+        records.records.first().map { it.record }.distinctBy { it.artistKey }.map { it.artist }
 
     private fun start(modelPath: String): Flow<ScanState> = flow<ScanState> {
         emit(ScanState.ModelStarting)

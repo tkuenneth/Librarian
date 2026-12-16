@@ -18,11 +18,14 @@ package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
 import android.graphics.Color
+import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -36,7 +39,7 @@ class RecognitionTest {
     }
     private val asked = mutableListOf<Pair<Bitmap, String>>()
 
-    private suspend fun recognize(box: String, record: String = RECORD) = recognition(frame) { picture, question ->
+    private suspend fun recognize(box: String, record: String = RECORD) = recognition(frame, KNOWN_ARTISTS) { picture, question ->
         asked += picture to question
         if (question == BOX_PROMPT) box else record
     }
@@ -44,7 +47,7 @@ class RecognitionTest {
     @Test
     fun theRecord_isAskedForOnTheCroppedCoverOnly() = runTest {
         val recognition = checkNotNull(recognize(BOX))
-        assertEquals(listOf(BOX_PROMPT, RECORD_PROMPT), asked.map { it.second })
+        assertEquals(listOf(BOX_PROMPT, recordPrompt(KNOWN_ARTISTS)), asked.map { it.second })
         assertSame(frame, asked.first().first)
         val cropped = asked.last().first
         assertEquals(COVER_SIDE, cropped.width)
@@ -66,7 +69,26 @@ class RecognitionTest {
         assertNull(recognize(BOX, record = "{}"))
     }
 
+    @Test
+    fun theKnownArtists_areListedInTheQuestion() {
+        assertTrue(recordPrompt(KNOWN_ARTISTS).contains("<known_artists>\n${NIGHT_FERRY.artist}\n${GLASS_HARBOUR.artist}\n</known_artists>"))
+    }
+
+    @Test
+    fun withoutKnownArtists_theQuestionDoesNotMentionThem() {
+        assertFalse(recordPrompt(emptyList()).contains("known"))
+    }
+
+    @Test
+    fun ofTooManyKnownArtists_onlyTheFirstAreListed() {
+        val artists = (0..MAX_KNOWN_ARTISTS).map { "Artist $it." }
+        val prompt = recordPrompt(artists)
+        assertTrue(prompt.contains(artists[MAX_KNOWN_ARTISTS - 1]))
+        assertFalse(prompt.contains(artists[MAX_KNOWN_ARTISTS]))
+    }
+
     private companion object {
+        val KNOWN_ARTISTS = listOf(NIGHT_FERRY.artist, GLASS_HARBOUR.artist)
         const val FRAME_SIDE = 10
         const val COVER_START = 2
         const val COVER_SIDE = 6

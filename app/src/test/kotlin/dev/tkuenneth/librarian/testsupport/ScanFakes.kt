@@ -58,6 +58,7 @@ class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
     val loadGate = MutableStateFlow(true)
     val modelPaths = mutableListOf<String>()
     var recognitions = 0
+    var knownArtists = emptyList<String>()
     var closed = false
 
     override suspend fun load(modelPath: String) {
@@ -67,8 +68,9 @@ class FakeRecordRecognizer @Inject constructor() : RecordRecognizer {
         ready.value = true
     }
 
-    override suspend fun recognize(frame: Bitmap): Recognition? {
+    override suspend fun recognize(frame: Bitmap, knownArtists: List<String>): Recognition? {
         recognitions++
+        this.knownArtists = knownArtists
         failure?.let { throw it }
         return recognized?.let { Recognition(it, cover) }
     }

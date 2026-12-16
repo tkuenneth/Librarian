@@ -25,7 +25,9 @@ file carries everything a session needs. It is the only place for working rules 
 - The model is asked twice (`recognition` in `RecordRecognizer.kt`). First, on the whole picture, for
   the cover's `box_2d` (`[y1, x1, y2, x2]` on a 1000x1000 grid), with the wording of Google's LiteRT
   sample for Gemma 4, which lets the model answer with an empty list. The app crops the picture to the
-  box and asks on the crop alone which record it is. Without a box, or without artist and title, the
+  box and asks on the crop alone which record it is. That question lists the artists already in the
+  library (the 300 added last), for the model to match when the artist is hard to read or to tell from
+  the title. Without a box, or without artist and title, the
   dialog says "No record recognized", so every recognized record has a cover. The cover shown and
   saved is always 512x512: the crop scaled to 520x520, without the outer 4 pixels (Thomas's numbers).
   The model gets the unscaled crop. *Save* stores the cover as a JPEG file in the app's storage with

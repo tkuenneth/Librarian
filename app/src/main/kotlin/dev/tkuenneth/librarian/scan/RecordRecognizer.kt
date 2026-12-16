@@ -47,7 +47,7 @@ import kotlinx.serialization.json.Json
 interface RecordRecognizer {
     val ready: StateFlow<Boolean>
     suspend fun load(modelPath: String)
-    suspend fun recognize(frame: Bitmap): Recognition?
+    suspend fun recognize(frame: Bitmap, knownArtists: List<String>): Recognition?
     fun close()
 }
 
@@ -106,9 +106,19 @@ internal fun parseRecord(answer: String): RecognizedRecord? {
     return RecognizedRecord(artist, album, kind)
 }
 
-internal suspend fun recognition(frame: Bitmap, ask: suspend (Bitmap, String) -> String): Recognition? {
+internal fun recordPrompt(knownArtists: List<String>): String {
+    if (knownArtists.isEmpty()) return "$RECORD_QUESTION $ANSWER_FORMAT"
+    val artists = knownArtists.take(MAX_KNOWN_ARTISTS).joinToString("\n")
+    return "$RECORD_QUESTION\n\n<known_artists>\n$artists\n</known_artists>\n\n$KNOWN_ARTISTS_RULE\n\n$ANSWER_FORMAT"
+}
+
+internal suspend fun recognition(
+    frame: Bitmap,
+    knownArtists: List<String>,
+    ask: suspend (Bitmap, String) -> String,
+): Recognition? {
     val cover = parseCoverBox(ask(frame, BOX_PROMPT))?.let(frame::cover) ?: return null
-    return parseRecord(ask(cover, RECORD_PROMPT))?.let { Recognition(it, cover.thumbnail()) }
+    return parseRecord(ask(cover, recordPrompt(knownArtists)))?.let { Recognition(it, cover.thumbnail()) }
 }
 
 class GemmaRecordRecognizer @Inject constructor(
@@ -136,8 +146,8 @@ class GemmaRecordRecognizer @Inject constructor(
         _ready.value = true
     }
 
-    override suspend fun recognize(frame: Bitmap): Recognition? = withContext(dispatcher) {
-        recognition(frame, ::ask)
+    override suspend fun recognize(frame: Bitmap, knownArtists: List<String>): Recognition? = withContext(dispatcher) {
+        recognition(frame, knownArtists, ::ask)
     }
 
     private suspend fun ask(picture: Bitmap, question: String): String =
@@ -184,6 +194,13 @@ internal const val BOX_PROMPT =
     "Detect a vinyl record cover. Output a json list where each entry contains the 2D bounding box in \"box_2d\" " +
         "and a text label in \"label\". Only include objects that really are a vinyl record cover; " +
         "if there is no vinyl record cover in the image, output an empty list: []."
-internal const val RECORD_PROMPT =
-    "What vinyl record is in this image? Answer with one JSON object and nothing else: " +
+internal const val MAX_KNOWN_ARTISTS = 300
+private const val RECORD_QUESTION = "What vinyl record is in this image?"
+private const val KNOWN_ARTISTS_RULE =
+    "If the artist is hard to read, or you are unsure which text on the cover is the artist and which is the album title, " +
+        "compare the texts on the cover with <known_artists>. Use the closest match as the artist, spelled as in the list, " +
+        "and another text as the album title. " +
+        "If no text on the cover resembles a known artist, ignore the list and use the artist you read on the cover."
+private const val ANSWER_FORMAT =
+    "Answer with one JSON object and nothing else: " +
         "{\"artist\": \"...\", \"album\": \"...\", \"kind\": \"LP\" or \"Single\"}. If you cannot tell, answer {}."
