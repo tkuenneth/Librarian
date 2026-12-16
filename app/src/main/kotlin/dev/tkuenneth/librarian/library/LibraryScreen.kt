@@ -85,9 +85,11 @@ import dev.tkuenneth.librarian.DialogButton
 import dev.tkuenneth.librarian.LibrarianTopBar
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.RecordKind
 import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.scan.THUMBNAIL_SIDE
 import dev.tkuenneth.librarian.screenMargin
+import dev.tkuenneth.librarian.SingleBadge
 import java.io.File
 
 @Composable
@@ -306,8 +308,9 @@ private fun RecordTile(
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "selection ring",
         )
-        Box(Modifier.size(coverSize)) {
+        Box(Modifier.size(coverSize).clip(MaterialTheme.shapes.medium)) {
             Cover(stored.cover, Modifier.matchParentSize())
+            if (stored.record.kind == RecordKind.Single) SingleBadge()
             Box(
                 Modifier
                     .matchParentSize()
@@ -332,7 +335,6 @@ private fun Cover(cover: File?, modifier: Modifier = Modifier) {
         model = cover,
         contentDescription = null,
         modifier = modifier
-            .clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .testTag(LIBRARY_COVER_TAG),
         contentScale = ContentScale.Crop,

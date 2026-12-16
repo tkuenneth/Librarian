@@ -22,7 +22,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasAnyDescendant
@@ -40,6 +43,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.RecordKind
 import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
@@ -67,6 +71,7 @@ class EditRecordDialogTest {
     private val band get() = field(R.string.band_name)
     private val album get() = field(R.string.album_title)
     private val save get() = composeTestRule.onNodeWithText(context.getString(R.string.save))
+    private val single get() = composeTestRule.onNode(hasText(context.getString(R.string.single)) and isToggleable())
     private val alreadyStored get() = text(R.string.already_stored)
 
     private fun text(id: Int) = composeTestRule.onNodeWithText(context.getString(id), useUnmergedTree = true)
@@ -88,6 +93,25 @@ class EditRecordDialogTest {
         album.performTextReplacement(NEW_ALBUM)
         save.performClick()
         assertEquals(listOf(NIGHT_FERRY.copy(artist = NEW_BAND, album = NEW_ALBUM)), saved)
+    }
+
+    @Test
+    fun theCheckbox_turnsAnLpIntoASingleAndBack() {
+        composeTestRule.setContent { Dialog() }
+        single.assertIsOff()
+        single.performClick()
+        single.assertIsOn()
+        save.performClick()
+        single.performClick()
+        save.performClick()
+        assertEquals(listOf(NIGHT_FERRY.copy(kind = RecordKind.Single), NIGHT_FERRY), saved)
+    }
+
+    @Test
+    fun theCheckbox_startsCheckedForASingle() {
+        edit = RecordEdit(StoredRecord(1, GLASS_HARBOUR))
+        composeTestRule.setContent { Dialog() }
+        single.assertIsOn()
     }
 
     @Test
@@ -128,7 +152,7 @@ class EditRecordDialogTest {
     fun onAPhoneOnItsSide_itIsTheSameDialogAndScrollsAsAWhole() {
         composeTestRule.setContent { Dialog() }
         text(R.string.cancel).assertIsDisplayed()
-        for (content in listOf(R.string.edit_record, R.string.band_name, R.string.album_title, R.string.save)) {
+        for (content in listOf(R.string.edit_record, R.string.band_name, R.string.album_title, R.string.single, R.string.save)) {
             composeTestRule.onNode(hasScrollAction() and hasAnyDescendant(hasText(context.getString(content)))).assertExists()
         }
     }
@@ -168,14 +192,15 @@ class EditRecordDialogTest {
     }
 
     @Test
-    fun editedNames_surviveARestoration() {
+    fun theEditedRecord_survivesARestoration() {
         val restorationTester = StateRestorationTester(composeTestRule)
         restorationTester.setContent { Dialog() }
         band.performTextReplacement(NEW_BAND)
         album.performTextReplacement(NEW_ALBUM)
+        single.performClick()
         restorationTester.emulateSavedInstanceStateRestore()
         save.performClick()
-        assertEquals(listOf(NIGHT_FERRY.copy(artist = NEW_BAND, album = NEW_ALBUM)), saved)
+        assertEquals(listOf(RecognizedRecord(NEW_BAND, NEW_ALBUM, RecordKind.Single)), saved)
     }
 
     @Test

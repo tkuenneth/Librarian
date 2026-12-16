@@ -108,6 +108,12 @@ fun NewRecord() = Scan(ScanState.New(record, cover()))
 @Composable
 fun StoredRecord() = Scan(ScanState.Stored(record, cover()))
 
+@PreviewTest
+@Phone
+@Preview(widthDp = COMPACT_WIDTH, heightDp = MEDIUM_HEIGHT, fontScale = LARGE_FONT)
+@Composable
+fun NewSingle() = Scan(ScanState.New(record.copy(kind = RecordKind.Single), cover()))
+
 private fun cover() = Bitmap.createBitmap(COVER_SIDE, COVER_SIDE, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.DKGRAY) }
 
 private const val COVER_SIDE = 64

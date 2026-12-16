@@ -34,6 +34,10 @@ file carries everything a session needs. It is the only place for working rules 
   the record.
 - The cover is cropped, not straightened: Gemma 4 E2B places upright boxes well, but not the corners of
   a slanted sleeve (tried with several wordings on the Pixel). Thomas turned OpenCV down.
+- A single carries `SingleBadge`, a diagonal strip in the lower right corner of its cover, in the
+  recognized record's dialog and in the Library; an LP carries nothing (Thomas). Its colours are
+  `tertiary` and `onTertiary`, which Material names for badges, its text is `labelSmall` as in
+  Material's own badge. *Edit* has a *Single* checkbox for what the model got wrong.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
 - **Library** is a lazy column with one section per band: its name, then its covers in a `FlexBox`
   that wraps as many as fit (Google: for wrapping, `FlexBox` instead of `FlowRow`). Bands and albums
@@ -43,8 +47,8 @@ file carries everything a session needs. It is the only place for working rules 
   but never more than the saved 512 pixels. A selected one gets the ring TKMiniMusic draws. A long
   press selects a record; while anything is selected a tap toggles, and the app bar shows how many are
   selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
-  selection bar, then *Edit* for exactly one record, and *Delete*. *Edit* changes band and album in
-  `EditRecordDialog`, a basic dialog in every window (Material: a full-screen dialog only below 600 dp
+  selection bar, then *Edit* for exactly one record, and *Delete*. *Edit* changes band, album
+  and LP or Single in `EditRecordDialog`, a basic dialog in every window (Material: a full-screen dialog only below 600 dp
   width; Thomas: the ordinary dialog on a phone on its side too). It is a `BasicAlertDialog` whose title,
   fields and buttons scroll together, because `AlertDialog`'s pinned title and buttons leave no room for
   the fields above a keyboard on a phone on its side. It reacts to the keyboard only

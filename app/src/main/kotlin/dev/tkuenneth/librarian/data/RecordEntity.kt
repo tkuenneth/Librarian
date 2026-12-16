@@ -36,10 +36,11 @@ data class RecordEntity(
     val cover: String? = null,
 )
 
-data class RecordNames(
+data class RecordDetails(
     val id: Long,
     val artist: String,
     val album: String,
+    val kind: RecordKind,
     @ColumnInfo(name = "artist_key") val artistKey: String,
     @ColumnInfo(name = "album_key") val albumKey: String,
 )

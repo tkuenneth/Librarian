@@ -41,6 +41,7 @@ import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.testsupport.EXPANDED_WINDOW
+import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
 import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
@@ -97,7 +98,13 @@ class ScanScreenTest {
     private fun assertRecordShown() {
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
         composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertIsDisplayed()
-        composeTestRule.onNodeWithText(context.getString(NIGHT_FERRY.kind.label)).assertDoesNotExist()
+        composeTestRule.onNodeWithText(context.getString(R.string.single)).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSingle_isShownWithItsBadge() {
+        show(ScanState.New(GLASS_HARBOUR, cover))
+        composeTestRule.onNodeWithText(context.getString(R.string.single)).assertIsDisplayed()
     }
 
     @Test

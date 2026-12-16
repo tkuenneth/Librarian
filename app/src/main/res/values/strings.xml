@@ -28,8 +28,7 @@
     </plurals>
     <string name="delete_records_message">This cannot be undone.</string>
     <string name="cancel">Cancel</string>
-    <string name="record_kind_lp">LP</string>
-    <string name="record_kind_single">Single</string>
+    <string name="single">Single</string>
     <string name="model_missing">Librarian recognizes records on your phone. This needs a 2.5 GB download</string>
     <string name="download_model">Download model</string>
     <string name="model_downloading">Downloading the model</string>

@@ -62,10 +62,11 @@ class RoomRecordRepository @Inject constructor(
     }
 
     override suspend fun update(id: Long, record: RecognizedRecord): Boolean = dao.update(
-        RecordNames(
+        RecordDetails(
             id = id,
             artist = record.artist.trim(),
             album = record.album.trim(),
+            kind = record.kind,
             artistKey = record.artistKey,
             albumKey = record.albumKey,
         )

@@ -37,7 +37,7 @@ interface RecordDao {
     suspend fun insert(record: RecordEntity): Long
 
     @Update(entity = RecordEntity::class, onConflict = OnConflictStrategy.IGNORE)
-    suspend fun update(names: RecordNames): Int
+    suspend fun update(details: RecordDetails): Int
 
     @Query("SELECT cover FROM records WHERE id IN (:ids) AND cover IS NOT NULL")
     suspend fun coversOf(ids: Set<Long>): List<String>

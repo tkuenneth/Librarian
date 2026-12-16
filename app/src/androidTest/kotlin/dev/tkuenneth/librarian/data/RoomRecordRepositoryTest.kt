@@ -105,6 +105,17 @@ class RoomRecordRepositoryTest {
     }
 
     @Test
+    fun anLp_canBecomeASingleUnlessThatIsStoredToo() = runTest(testDispatcher) {
+        repository.save(NIGHT_FERRY)
+        val id = checkNotNull(repository.idOf(NIGHT_FERRY))
+        val single = NIGHT_FERRY.copy(kind = RecordKind.Single)
+        assertTrue(repository.update(id, single))
+        assertEquals(listOf(single), repository.records.first().map { it.record })
+        repository.save(NIGHT_FERRY)
+        assertFalse(repository.update(id, NIGHT_FERRY))
+    }
+
+    @Test
     fun updatingARecordToTheNamesOfAnother_isRefused() = runTest(testDispatcher) {
         repository.save(NIGHT_FERRY)
         repository.save(DAY_FERRY)

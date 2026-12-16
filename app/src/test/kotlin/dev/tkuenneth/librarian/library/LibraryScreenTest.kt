@@ -237,9 +237,16 @@ class LibraryScreenTest {
         listOf(GLASS_HARBOUR, NIGHT_FERRY).forEach { record ->
             composeTestRule.onNodeWithText(record.album).assertIsDisplayed()
             composeTestRule.onNode(hasText(record.artist) and isHeading()).assertIsDisplayed()
-            composeTestRule.onNodeWithText(context.getString(record.kind.label)).assertDoesNotExist()
         }
         composeTestRule.onNodeWithText(empty).assertDoesNotExist()
+    }
+
+    @Test
+    fun onlyASingle_hasTheBadge() {
+        show(twoRecords)
+        val single = hasText(context.getString(R.string.single))
+        composeTestRule.onNode(hasText(GLASS_HARBOUR.album) and single).assertIsDisplayed()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and single).assertDoesNotExist()
     }
 
     @Test

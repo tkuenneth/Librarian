@@ -82,6 +82,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tkuenneth.librarian.DialogButton
 import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.record.RecordKind
+import dev.tkuenneth.librarian.SingleBadge
 import dev.tkuenneth.librarian.StatusBarProtection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
@@ -325,14 +327,15 @@ private fun RecordDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Image(
-                    bitmap = cover.asImageBitmap(),
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium),
-                    contentScale = ContentScale.FillWidth,
-                )
+                Box(Modifier.clip(MaterialTheme.shapes.medium)) {
+                    Image(
+                        bitmap = cover.asImageBitmap(),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxWidth(),
+                        contentScale = ContentScale.FillWidth,
+                    )
+                    if (record.kind == RecordKind.Single) SingleBadge()
+                }
                 Text(text = record.artist, style = MaterialTheme.typography.titleLargeEmphasized, textAlign = TextAlign.Center)
                 Text(text = record.album, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
             }

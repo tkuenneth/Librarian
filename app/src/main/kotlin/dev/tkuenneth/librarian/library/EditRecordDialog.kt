@@ -19,11 +19,13 @@ package dev.tkuenneth.librarian.library
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.KeyboardActionHandler
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -33,6 +35,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialogDefaults
 import androidx.compose.material3.BasicAlertDialog
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -47,6 +50,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -55,14 +59,20 @@ import dev.tkuenneth.librarian.DialogButton
 import dev.tkuenneth.librarian.IconAction
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.RecordKind
 
 @Composable
 fun EditRecordDialog(edit: RecordEdit, onSave: (RecognizedRecord) -> Unit, onDismiss: () -> Unit) {
     val record = edit.stored.record
     val artist = rememberTextFieldState(record.artist)
     val album = rememberTextFieldState(record.album)
+    var isSingle by rememberSaveable { mutableStateOf(record.kind == RecordKind.Single) }
     var checked by rememberSaveable { mutableStateOf(false) }
-    val edited = record.copy(artist = artist.text.toString(), album = album.text.toString())
+    val edited = record.copy(
+        artist = artist.text.toString(),
+        album = album.text.toString(),
+        kind = if (isSingle) RecordKind.Single else RecordKind.Lp,
+    )
     val save = {
         checked = true
         if (edited.artist.isNotBlank() && edited.album.isNotBlank()) onSave(edited)
@@ -112,6 +122,7 @@ fun EditRecordDialog(edit: RecordEdit, onSave: (RecognizedRecord) -> Unit, onDis
                         album.setTextAndPlaceCursorAtEnd(band)
                     }
                 }
+                SingleCheckbox(isSingle) { isSingle = it }
                 Row(
                     modifier = Modifier.align(Alignment.End).padding(top = BUTTONS_TOP_PADDING),
                     horizontalArrangement = Arrangement.spacedBy(BUTTON_SPACING),
@@ -121,6 +132,21 @@ fun EditRecordDialog(edit: RecordEdit, onSave: (RecognizedRecord) -> Unit, onDis
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SingleCheckbox(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onCheckedChange)
+            .heightIn(min = CHECKBOX_ROW_HEIGHT),
+        horizontalArrangement = Arrangement.spacedBy(CHECKBOX_SPACING),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Text(text = stringResource(R.string.single), style = MaterialTheme.typography.bodyLarge)
     }
 }
 
@@ -147,5 +173,7 @@ private fun EditField(
 
 private val DIALOG_PADDING = 24.dp
 private val FIELD_SPACING = 16.dp
+private val CHECKBOX_ROW_HEIGHT = 48.dp
+private val CHECKBOX_SPACING = 16.dp
 private val BUTTONS_TOP_PADDING = 8.dp
 private val BUTTON_SPACING = 8.dp

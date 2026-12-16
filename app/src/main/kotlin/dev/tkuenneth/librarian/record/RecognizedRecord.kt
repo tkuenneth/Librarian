@@ -16,8 +16,6 @@
 
 package dev.tkuenneth.librarian.record
 
-import androidx.annotation.StringRes
-import dev.tkuenneth.librarian.R
 import java.io.File
 
 data class RecognizedRecord(val artist: String, val album: String, val kind: RecordKind) {
@@ -27,10 +25,7 @@ data class RecognizedRecord(val artist: String, val album: String, val kind: Rec
     val albumKey: String get() = album.matchKey()
 }
 
-enum class RecordKind(@param:StringRes val label: Int) {
-    Lp(R.string.record_kind_lp),
-    Single(R.string.record_kind_single),
-}
+enum class RecordKind { Lp, Single }
 
 data class StoredRecord(val id: Long, val record: RecognizedRecord, val cover: File? = null)
 
