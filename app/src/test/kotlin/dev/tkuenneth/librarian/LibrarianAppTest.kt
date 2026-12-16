@@ -16,6 +16,7 @@
 
 package dev.tkuenneth.librarian
 
+import android.Manifest
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
@@ -35,6 +36,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.testsupport.FakeScanCamera
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
 import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
@@ -47,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @HiltAndroidTest
@@ -62,6 +65,9 @@ class LibrarianAppTest {
 
     @Inject
     lateinit var repository: RecordRepository
+
+    @Inject
+    lateinit var camera: FakeScanCamera
 
     @Before
     fun inject() = hiltRule.inject()
@@ -166,6 +172,23 @@ class LibrarianAppTest {
         composeTestRule.onNodeWithText(library).assertIsSelected()
         composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
         composeTestRule.onNodeWithText(allowCamera).assertDoesNotExist()
+    }
+
+    @Test
+    fun theCamera_runsOnlyWhileScanIsShown() {
+        shadowOf(composeTestRule.activity.application).grantPermissions(Manifest.permission.CAMERA)
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.onNodeWithText(scan).assertIsSelected()
+        assertTrue(camera.isShown)
+
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
+        composeTestRule.waitForIdle()
+        assertFalse(camera.isShown)
+
+        composeTestRule.onNodeWithText(scan).performClick()
+        composeTestRule.waitForIdle()
+        assertTrue(camera.isShown)
     }
 
     @Test

@@ -125,6 +125,7 @@ dependencies {
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.androidx.junit)
+    testImplementation(libs.androidx.lifecycle.runtime.testing)
     testImplementation(libs.robolectric)
     testImplementation(libs.hilt.android.testing)
     kspTest(libs.hilt.compiler)

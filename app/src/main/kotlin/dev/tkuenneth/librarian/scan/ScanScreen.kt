@@ -77,6 +77,7 @@ import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.tkuenneth.librarian.DialogButton
@@ -113,6 +114,9 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
                 hasCameraPermission = false
             }
         }
+    }
+    LifecycleStartEffect(viewModel) {
+        onStopOrDispose { viewModel.stopWaitingForPicture() }
     }
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()

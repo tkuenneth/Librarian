@@ -75,10 +75,11 @@ file carries everything a session needs. It is the only place for working rules 
 - **CameraX** with `CameraXViewfinder` (never `PreviewView` in an `AndroidView`). `ScanCamera` is the
   seam: `CameraXScanCamera` in the app, `FakeScanCamera` in tests. Preview and analysis share one
   `ViewPort`, so the analysis frame's `cropRect` is what the preview shows; a frame is only converted
-  after a press on the FAB. The camera stays bound while Scan shows: `rememberDisplayRotation` listens
-  to the display, a half turn only updates the use cases' target rotation, and another size or a quarter
-  turn binds a new `SessionConfig`, which replaces the old one. `CameraXScanCameraTest` proves this with the emulator's camera,
-  because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
+  after a press on the FAB, and leaving Scan or the app before the picture is taken ends the capture.
+  The camera stays bound while Scan shows: `rememberDisplayRotation` listens to the display, a half turn
+  only updates the use cases' target rotation, and another size or a quarter turn binds a new
+  `SessionConfig`, which replaces the old one. `CameraXScanCameraTest` proves this with the emulator's
+  camera, because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
   thread, a fresh conversation per question, the answer collected from `sendMessageAsync` (the guide's
   route for coroutines) and parsed from JSON by `parseRecord`. Multi-Token Prediction is on, as the

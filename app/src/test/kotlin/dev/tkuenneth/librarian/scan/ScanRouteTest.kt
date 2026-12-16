@@ -21,6 +21,9 @@ import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -30,6 +33,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.testing.TestLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
@@ -61,6 +67,8 @@ class ScanRouteTest {
     private val recognizer = FakeRecordRecognizer()
     private val repository = FakeRecordRepository()
     private val selection = LibrarySelection()
+    private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
+    private var isOnScan by mutableStateOf(true)
     private var shownInLibrary = 0
     private val performed = mutableListOf<HapticFeedbackType>()
     private val haptics = object : HapticFeedback {
@@ -73,8 +81,13 @@ class ScanRouteTest {
         shadowOf(application).grantPermissions(android.Manifest.permission.CAMERA)
         val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
         composeTestRule.setContent {
-            CompositionLocalProvider(LocalHapticFeedback provides haptics) {
-                LibrarianTheme { ScanRoute(onShowInLibrary = { shownInLibrary++ }, viewModel = viewModel) }
+            CompositionLocalProvider(
+                LocalHapticFeedback provides haptics,
+                LocalLifecycleOwner provides lifecycleOwner,
+            ) {
+                LibrarianTheme {
+                    if (isOnScan) ScanRoute(onShowInLibrary = { shownInLibrary++ }, viewModel = viewModel)
+                }
             }
         }
         composeTestRule.waitForIdle()
@@ -118,6 +131,33 @@ class ScanRouteTest {
         assertEquals(listOf(HapticFeedbackType.Confirm), performed)
         assertEquals(0, recognizer.recognitions)
         composeTestRule.onNodeWithTag(RECOGNIZING_TAG).assertIsDisplayed()
+    }
+
+    private fun assertNothingIsCapturedWithoutAPress() {
+        see()
+        assertEquals(0, recognizer.recognitions)
+        composeTestRule.onNodeWithContentDescription(captureButton).assertIsDisplayed()
+    }
+
+    @Test
+    fun leavingScanBeforeThePictureIsTaken_endsTheCapture() {
+        showRoute()
+        capture()
+        isOnScan = false
+        composeTestRule.waitForIdle()
+        isOnScan = true
+        composeTestRule.waitForIdle()
+        assertNothingIsCapturedWithoutAPress()
+    }
+
+    @Test
+    fun leavingTheAppBeforeThePictureIsTaken_endsTheCapture() {
+        showRoute()
+        capture()
+        composeTestRule.runOnIdle { lifecycleOwner.currentState = Lifecycle.State.CREATED }
+        composeTestRule.runOnIdle { lifecycleOwner.currentState = Lifecycle.State.RESUMED }
+        composeTestRule.waitForIdle()
+        assertNothingIsCapturedWithoutAPress()
     }
 
     @Test

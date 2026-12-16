@@ -26,6 +26,7 @@ import dev.tkuenneth.librarian.data.RecordRepository
 import javax.inject.Inject
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -52,6 +53,7 @@ class ScanViewModel @Inject constructor(
     val surfaceRequest: StateFlow<SurfaceRequest?> = camera.surfaceRequest
 
     private val overlay = MutableStateFlow<ScanState?>(null)
+    private var waitingForPicture: Job? = null
 
     val state: StateFlow<ScanState> = modelStore.state.flatMapLatest { model ->
         when (model) {
@@ -77,9 +79,11 @@ class ScanViewModel @Inject constructor(
     fun capture() {
         if (state.value != ScanState.Ready) return
         overlay.value = ScanState.Recognizing
-        viewModelScope.launch {
+        waitingForPicture = viewModelScope.launch {
             overlay.value = try {
-                val recognition = recognizer.recognize(camera.frames.first(), knownArtists())
+                val picture = camera.frames.first()
+                waitingForPicture = null
+                val recognition = recognizer.recognize(picture, knownArtists())
                 when {
                     recognition == null -> ScanState.NotRecognized
                     records.contains(recognition.record) -> ScanState.Stored(recognition.record, recognition.cover)
@@ -114,6 +118,14 @@ class ScanViewModel @Inject constructor(
     }
 
     override fun onCleared() = recognizer.close()
+
+    fun stopWaitingForPicture() {
+        waitingForPicture?.let {
+            it.cancel()
+            waitingForPicture = null
+            resume()
+        }
+    }
 
     private suspend fun knownArtists(): List<String> =
         records.records.first().map { it.record }.distinctBy { it.artistKey }.map { it.artist }

@@ -36,15 +36,23 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 
+@Singleton
 class FakeScanCamera @Inject constructor() : ScanCamera {
     override val surfaceRequest = MutableStateFlow<SurfaceRequest?>(null)
     override val frames = MutableSharedFlow<Bitmap>()
     val shownTo = mutableListOf<LifecycleOwner>()
     val viewfinders = mutableListOf<Viewfinder>()
+    var isShown = false
+        private set
 
     override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) {
         shownTo += lifecycleOwner
-        viewfinders.collect { this.viewfinders += it }
+        isShown = true
+        try {
+            viewfinders.collect { this.viewfinders += it }
+        } finally {
+            isShown = false
+        }
     }
 }
 

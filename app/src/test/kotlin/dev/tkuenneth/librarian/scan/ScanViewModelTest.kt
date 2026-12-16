@@ -116,6 +116,25 @@ class ScanViewModelTest {
     }
 
     @Test
+    fun notWaitingForThePictureAnyMore_endsTheCapture() = runTest {
+        observeWithModel()
+        viewModel.capture()
+        viewModel.stopWaitingForPicture()
+        assertEquals(ScanState.Ready, viewModel.state.value)
+        camera.frames.emit(frame)
+        assertEquals(0, recognizer.recognitions)
+        assertEquals(ScanState.Ready, viewModel.state.value)
+    }
+
+    @Test
+    fun onceThePictureIsTaken_theAnswerIsKept() = runTest {
+        observeWithModel()
+        recognize(NIGHT_FERRY)
+        viewModel.stopWaitingForPicture()
+        assertEquals(ScanState.New(NIGHT_FERRY, frame), viewModel.state.value)
+    }
+
+    @Test
     fun whileTheModelStarts_thatIsShownAndNothingIsCaptured() = runTest {
         recognizer.loadGate.value = false
         observeWithModel()
