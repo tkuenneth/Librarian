@@ -20,6 +20,9 @@ import android.graphics.Bitmap
 import android.hardware.display.DisplayManager
 import android.view.Display
 import android.view.Surface
+import androidx.activity.FullyDrawnReporter
+import androidx.activity.FullyDrawnReporterOwner
+import androidx.activity.compose.LocalFullyDrawnReporterOwner
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -47,6 +50,7 @@ import dev.tkuenneth.librarian.testsupport.FakeScanCamera
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -77,13 +81,19 @@ class ScanRouteTest {
         }
     }
 
-    private fun showRoute() {
-        shadowOf(application).grantPermissions(android.Manifest.permission.CAMERA)
+    private var fullyDrawnReported = false
+    private val reportsAtOnce = object : FullyDrawnReporterOwner {
+        override val fullyDrawnReporter = FullyDrawnReporter(Runnable::run) { fullyDrawnReported = true }
+    }
+
+    private fun showRoute(hasCameraPermission: Boolean = true) {
+        if (hasCameraPermission) shadowOf(application).grantPermissions(android.Manifest.permission.CAMERA)
         val viewModel = ScanViewModel(camera, modelStore, recognizer, repository, selection)
         composeTestRule.setContent {
             CompositionLocalProvider(
                 LocalHapticFeedback provides haptics,
                 LocalLifecycleOwner provides lifecycleOwner,
+                LocalFullyDrawnReporterOwner provides reportsAtOnce,
             ) {
                 LibrarianTheme {
                     if (isOnScan) ScanRoute(onShowInLibrary = { shownInLibrary++ }, viewModel = viewModel)
@@ -103,6 +113,18 @@ class ScanRouteTest {
     private fun see(frame: Bitmap = Bitmap.createBitmap(FRAME_SIZE, FRAME_SIZE, Bitmap.Config.ARGB_8888)) {
         composeTestRule.runOnIdle { runBlocking { camera.frames.emit(frame) } }
         composeTestRule.waitForIdle()
+    }
+
+    @Test
+    fun whileThePreviewIsMissing_theScreenIsNotReportedAsFullyDrawn() {
+        showRoute()
+        assertFalse(fullyDrawnReported)
+    }
+
+    @Test
+    fun whenTheCameraMayNotBeUsedYet_theScreenIsReportedAsFullyDrawn() {
+        showRoute(hasCameraPermission = false)
+        assertTrue(fullyDrawnReported)
     }
 
     @Test

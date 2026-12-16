@@ -11,6 +11,7 @@ plugins {
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.androidx.room)
     alias(libs.plugins.aboutLibraries.android)
+    alias(libs.plugins.baselineprofile)
 }
 
 room3 {
@@ -44,6 +45,11 @@ android {
                 enable = true
             }
         }
+        create("nonMinifiedRelease") {
+            optimization {
+                enable = false
+            }
+        }
     }
 
     compileOptions {
@@ -59,6 +65,9 @@ android {
                 test.inputs.dir(rootProject.file("third_party"))
                     .withPathSensitivity(PathSensitivity.RELATIVE)
                     .withPropertyName("thirdPartyLicenses")
+                test.inputs.dir(layout.projectDirectory.dir("src/release/generated/baselineProfiles"))
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                    .withPropertyName("baselineProfiles")
             }
         }
         screenshotTests.create("screenshotTest") {
@@ -171,6 +180,9 @@ androidComponents {
         }.files
         generateAboutLibrariesConfig.configure { this.androidLibraries.from(androidLibraries) }
     }
+    onVariants(selector().withBuildType("nonMinifiedRelease")) { variant ->
+        variant.sources.manifests.addStaticManifestFile("src/nonMinifiedRelease/AndroidManifest.xml")
+    }
 }
 
 aboutLibraries {
@@ -179,7 +191,16 @@ aboutLibraries {
     }
 }
 
+baselineProfile {
+    filter {
+        exclude("dev.tkuenneth.librarian.profile.**")
+    }
+}
+
 dependencies {
+    baselineProfile(project(":baselineprofile"))
+    implementation(libs.androidx.profileinstaller)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
     ksp(libs.kotlin.metadata.jvm)

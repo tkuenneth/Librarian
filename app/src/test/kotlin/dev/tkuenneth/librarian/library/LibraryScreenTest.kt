@@ -39,8 +39,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -53,6 +53,7 @@ import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import dev.tkuenneth.librarian.COMPACT_MARGIN
+import dev.tkuenneth.librarian.MEDIUM_MARGIN
 import dev.tkuenneth.librarian.LibrarianTheme
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.record.RecognizedRecord
@@ -90,7 +91,7 @@ class LibraryScreenTest {
     private val about = context.getString(R.string.about)
 
     private val twoRecords = listOf(StoredRecord(2, GLASS_HARBOUR), StoredRecord(1, NIGHT_FERRY))
-    private val threeOfOneBand = listOf("Night Ferry", "Salt and Copper", "Windowsill").mapIndexed { index, album ->
+    private val threeOfOneBand = listOf("Night Ferry", "Salt and Copper", SECOND_ALBUM).mapIndexed { index, album ->
         StoredRecord(index + 1L, NIGHT_FERRY.copy(album = album))
     }
     private val manyOfOneBand = (1L..MANY).map { StoredRecord(it, NIGHT_FERRY.copy(album = "Album $it")) }
@@ -279,6 +280,7 @@ class LibraryScreenTest {
         assertEquals(first.top, second.top)
         assertTrue(second.left > first.right)
         assertEquals(first.left, third.left)
+        assertEquals(first.width.value, third.width.value, ROUNDING)
         assertTrue(third.top > first.bottom)
     }
 
@@ -299,22 +301,40 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun inACompactWindow_coversAreSmall() = assertCoverSize(COMPACT_COVER_SIZE)
+    fun inACompactWindow_twoSquareCoversFillTheRow() = assertFullRow(covers = 2, margin = COMPACT_MARGIN)
 
     @Test
     @Config(qualifiers = NARROWEST_MEDIUM_WINDOW)
-    fun fromAMediumWindowUp_coversAreLarger() = assertCoverSize(MEDIUM_COVER_SIZE)
+    fun fromAMediumWindowUp_coversAreLarger() = assertFullRow(covers = 2, margin = MEDIUM_MARGIN)
 
     @Test
     @Config(qualifiers = TALL_EXPANDED_WINDOW + DENSE_SCREEN)
-    fun onADenseScreen_aCoverIsNotDrawnLargerThanItWasSaved() =
-        assertCoverSize(with(composeTestRule.density) { THUMBNAIL_SIDE.toDp() })
+    fun onADenseScreen_anotherCoverJoinsTheRowInsteadOfDrawingThemLargerThanSaved() =
+        assertFullRow(covers = 5, margin = MEDIUM_MARGIN)
 
-    private fun assertCoverSize(expected: Dp) {
-        show(listOf(StoredRecord(1, NIGHT_FERRY)))
-        val cover = composeTestRule.onNodeWithTag(LIBRARY_COVER_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
-        assertEquals(expected.value, cover.width.value, ROUNDING)
-        assertEquals(expected.value, cover.height.value, ROUNDING)
+    private fun assertFullRow(covers: Int, margin: Dp) {
+        show(manyOfOneBand)
+        val tiles = manyOfOneBand.map { tileBounds(it.record.album) }
+        val row = tiles.filter { it.top == tiles.first().top }
+        assertEquals(covers, row.size)
+        val window = composeTestRule.onRoot().getUnclippedBoundsInRoot()
+        assertEquals(margin.value, row.first().left.value, ROUNDING)
+        val onePixel = with(composeTestRule.density) { 1.toDp().value }
+        assertEquals(margin.value, (window.right - row.last().right).value, onePixel / 2)
+        val cover = composeTestRule.onAllNodesWithTag(LIBRARY_COVER_TAG, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot()
+        assertEquals(row.first().width.value, cover.width.value, ROUNDING)
+        assertEquals(cover.width.value, cover.height.value, ROUNDING)
+        assertTrue(with(composeTestRule.density) { cover.width.roundToPx() } <= THUMBNAIL_SIDE)
+    }
+
+    @Test
+    fun aSingle_isAsLargeAsAnLp() {
+        show(listOf(StoredRecord(1, NIGHT_FERRY), StoredRecord(2, NIGHT_FERRY.copy(album = SECOND_ALBUM, kind = RecordKind.Single))))
+        val lp = tileBounds(NIGHT_FERRY.album)
+        val single = tileBounds(SECOND_ALBUM)
+        assertEquals(lp.top, single.top)
+        assertEquals(lp.width.value, single.width.value, ROUNDING)
+        assertEquals(lp.height.value, single.height.value, ROUNDING)
     }
 
     @Test
@@ -439,6 +459,7 @@ class LibraryScreenTest {
         const val FRAMES_TO_MIDWAY = 5
         const val NARROWEST_MEDIUM_WINDOW = "w600dp-h1200dp"
         const val ROUNDING = 1f
+        const val SECOND_ALBUM = "Windowsill"
         const val SYSTEM_BAR = 48
     }
 }

@@ -29,16 +29,16 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlexBox
-import androidx.compose.foundation.layout.FlexWrap
+import androidx.compose.foundation.layout.Grid
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.LookaheadScope
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -74,10 +73,10 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.min
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigationevent.NavigationEventInfo
@@ -96,6 +95,8 @@ import dev.tkuenneth.librarian.scan.THUMBNAIL_SIDE
 import dev.tkuenneth.librarian.screenMargin
 import dev.tkuenneth.librarian.SingleBadge
 import java.io.File
+import kotlin.math.ceil
+import kotlin.math.max
 
 @Composable
 fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
@@ -227,7 +228,7 @@ private fun BandSections(
         }
     }
     val selecting = selectedIds.isNotEmpty()
-    val coverSize = coverSize()
+    val preferredCoverSize = preferredCoverSize()
     val motionScheme = MaterialTheme.motionScheme
     val coverMotion = remember(motionScheme) { BoundsTransform { _, _ -> motionScheme.defaultSpatialSpec() } }
     LazyColumn(
@@ -253,9 +254,9 @@ private fun BandSections(
             ) {
                 BandName(section.band)
                 LookaheadScope {
-                    FlexBox(
+                    Grid(
                         config = {
-                            wrap(FlexWrap.Wrap)
+                            coverSizesInARow(constraints.maxWidth, preferredCoverSize).forEach { column(it.toDp()) }
                             gap(COVER_SPACING)
                         },
                     ) {
@@ -264,7 +265,6 @@ private fun BandSections(
                                 val moving = Modifier.animateBounds(this@LookaheadScope, boundsTransform = coverMotion)
                                 RecordTile(
                                     stored = stored,
-                                    coverSize = coverSize,
                                     selected = stored.id in selectedIds,
                                     onClick = { if (selecting) onToggleSelection(stored.id) },
                                     onLongClick = { onToggleSelection(stored.id) },
@@ -286,11 +286,17 @@ private fun BandSections(
 }
 
 @Composable
-private fun coverSize(): Dp {
+private fun preferredCoverSize(): Dp {
     val isAtLeastMedium = currentWindowAdaptiveInfoV2().windowSizeClass
         .isWidthAtLeastBreakpoint(WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND)
-    val savedSize = with(LocalDensity.current) { THUMBNAIL_SIDE.toDp() }
-    return min(if (isAtLeastMedium) MEDIUM_COVER_SIZE else COMPACT_COVER_SIZE, savedSize)
+    return if (isAtLeastMedium) MEDIUM_COVER_SIZE else COMPACT_COVER_SIZE
+}
+
+internal fun Density.coverSizesInARow(available: Int, preferred: Dp): List<Int> {
+    val gap = COVER_SPACING.roundToPx()
+    val fittingCovers = (available + gap) / (preferred.roundToPx() + gap)
+    val fewestCovers = ceil((available + gap) / (THUMBNAIL_SIDE + gap).toFloat()).toInt()
+    return with(GridCells.Fixed(max(fittingCovers, fewestCovers))) { calculateCrossAxisCellSizes(available, gap) }
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -306,7 +312,6 @@ private fun BandName(band: String) {
 @Composable
 private fun RecordTile(
     stored: StoredRecord,
-    coverSize: Dp,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
@@ -314,7 +319,6 @@ private fun RecordTile(
 ) {
     Column(
         modifier = modifier
-            .width(coverSize)
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .semantics { this.selected = selected },
@@ -324,7 +328,7 @@ private fun RecordTile(
             animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
             label = "selection ring",
         )
-        Box(Modifier.size(coverSize).clip(MaterialTheme.shapes.medium)) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)) {
             Cover(stored.cover, Modifier.matchParentSize())
             if (stored.record.kind == RecordKind.Single) SingleBadge()
             Box(
@@ -360,7 +364,7 @@ private fun Cover(cover: File?, modifier: Modifier = Modifier) {
 private const val BAND_CONTENT_TYPE = "band"
 internal val COMPACT_COVER_SIZE = 150.dp
 internal val MEDIUM_COVER_SIZE = 200.dp
-private val COVER_SPACING = 16.dp
+internal val COVER_SPACING = 16.dp
 private val BAND_SPACING = 32.dp
 private val LABEL_PADDING = 8.dp
 private val RING_WIDTH = 3.dp

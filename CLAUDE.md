@@ -39,14 +39,16 @@ file carries everything a session needs. It is the only place for working rules 
   `tertiary` and `onTertiary`, which Material names for badges, its text is `labelSmall` as in
   Material's own badge. *Edit* has a *Single* checkbox for what the model got wrong.
 - "Already stored" compares artist, album and kind, ignoring case and surrounding spaces.
-- **Library** is a lazy column with one section per band: its name, then its covers in a `FlexBox`
-  that wraps as many as fit (Google: for wrapping, `FlexBox` instead of `FlowRow`). Bands and albums
+- **Library** is a lazy column with one section per band: its name, then its covers in a `Grid`
+  whose fixed columns are calculated from the width (Google's adaptive skill; a `FlexBox` gives an item
+  at least its intrinsic minimum width, which `SingleBadge` makes huge). Bands and albums
   are in alphabetical order (`byBand`). Covers are shown with Coil, whose memory cache
-  `LibrarianApplication` empties in the background, as Google's bitmap guide asks. A cover is 150 dp
-  in a compact window (TKMiniMusic's width, two fit on an upright phone) and 200 dp from medium up,
-  but never more than the saved 512 pixels. A selected one gets the ring TKMiniMusic draws. A long
-  press selects a record; while anything is selected a tap toggles, and the app bar shows how many are
-  selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
+  `LibrarianApplication` empties in the background, as Google's bitmap guide asks. As many covers
+  as fit at 150 dp in a compact window (TKMiniMusic's width, two on an upright phone) and 200 dp from
+  medium up share the row's whole width, so both margins are equal (`coverSizesInARow`). None is
+  ever wider than the saved 512 pixels (Thomas); the row gets another cover instead. A
+  selected one gets the ring TKMiniMusic draws. A long press selects a record; while anything is
+  selected a tap toggles, and the app bar shows how many are selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
   selection bar, then *Edit* for exactly one record, and *Delete*. *Edit* changes band, album
   and LP or Single in `EditRecordDialog`, a basic dialog in every window (Material: a full-screen dialog only below 600 dp
   width; Thomas: the ordinary dialog on a phone on its side too). It is a `BasicAlertDialog` whose title,
@@ -78,7 +80,8 @@ file carries everything a session needs. It is the only place for working rules 
 
 ## How the app is built
 
-- Kotlin, Jetpack Compose, one `:app` module, package `dev.tkuenneth.librarian`, min SDK 33.
+- Kotlin, Jetpack Compose, the app in `:app`, its baseline profile generator in `:baselineprofile`,
+  package `dev.tkuenneth.librarian`, min SDK 33.
 - **Material 3 Expressive**: `MaterialExpressiveTheme` with dynamic colour (`LibrarianTheme.kt`),
   the only theme of our own. The window theme is `Theme.AppCompat.DayNight.NoActionBar`, named in the
   manifest as in TKMiniMusic, so the window is dark in dark mode (`WindowThemeTest`); no `themes.xml`.
@@ -129,6 +132,12 @@ file carries everything a session needs. It is the only place for working rules 
 - `app/src/main/keepRules/rules.keep` keeps LiteRT-LM's classes: its native code looks methods up by
   name, and the library ships no rules of its own (google-ai-edge/LiteRT-LM issue 3739). Without it a
   release build crashes on the first picture.
+- **Baseline profile** as in TKMiniMusic: `:baselineprofile` walks Scan and the Library, the result is
+  committed in `app/src/release/generated/baselineProfiles` and `BaselineProfileTest` checks that it
+  names real classes. R8 stays off in `nonMinifiedRelease`, or the profile holds obfuscated names. Only
+  that build type contains `ProfileRecordsReceiver`, which fills the Library for the journey, because
+  records otherwise need the model. After a change to the screens the journey visits, adapt
+  `LibrarianJourneys.kt`.
 - A ViewModel owns the domain data and publishes it as flows; composables keep none of it. Each screen
   has a stateless composable (`ScanScreen`) and a route composable that connects it (`ScanRoute`).
 - Edge to edge. Insets are applied by the individual screens, never on the navigation scaffold.
@@ -158,6 +167,7 @@ file carries everything a session needs. It is the only place for working rules 
 - `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the screens with their reference
   images; `:app:updateDebugScreenshotTestDefaultTestSuite` rewrites them after an intended change)
 - `./gradlew :app:assembleDebug`
+- `ANDROID_SERIAL=<emulator> ./gradlew :app:generateReleaseBaselineProfile` (only when Thomas asks for it)
 - `ANDROID_SERIAL=<serial> scripts/test_records.py` (adds 20 invented albums with drawn covers to the
   debug app's database, `--remove` deletes only those; it stops the app first)
 - `ANDROID_SERIAL=<serial> ./gradlew :app:installDebug` (always name the device)

@@ -24,6 +24,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.compose.CameraXViewfinder
@@ -130,6 +131,7 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
     val surfaceRequest by viewModel.surfaceRequest.collectAsStateWithLifecycle()
     val state by viewModel.state.collectAsStateWithLifecycle()
     val tapFocus by viewModel.tapFocus.collectAsStateWithLifecycle()
+    ReportDrawnWhen { !hasCameraPermission || surfaceRequest != null }
     ScanScreen(
         hasCameraPermission = hasCameraPermission,
         cameraPermanentlyDenied = cameraPermanentlyDenied,

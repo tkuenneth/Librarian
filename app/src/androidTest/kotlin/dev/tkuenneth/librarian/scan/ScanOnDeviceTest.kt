@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
-class TapToFocusOnDeviceTest {
+class ScanOnDeviceTest {
 
     @get:Rule(order = 0)
     val cameraPermission: GrantPermissionRule = GrantPermissionRule.grant(Manifest.permission.CAMERA)
@@ -58,6 +58,14 @@ class TapToFocusOnDeviceTest {
         val center = composeTestRule.onNode(ring).fetchSemanticsNode().boundsInRoot.center
         assertEquals(bounds.left + tapped.x, center.x, PIXEL)
         assertEquals(bounds.top + tapped.y, center.y, PIXEL)
+
+        leaveScan()
+    }
+
+    @Test
+    fun onceThePreviewShows_theAppIsReportedAsFullyDrawn() {
+        composeTestRule.waitUntilExactlyOneExists(hasTestTag(VIEWFINDER_TAG), TIMEOUT)
+        composeTestRule.waitUntil(TIMEOUT) { composeTestRule.activity.fullyDrawnReporter.isFullyDrawnReported }
 
         leaveScan()
     }

@@ -31,3 +31,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Librarian"
 include(":app")
+include(":baselineprofile")
