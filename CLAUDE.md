@@ -55,7 +55,8 @@ file carries everything a session needs. It is the only place for working rules 
   (`decorFitsSystemWindows = false` with `imePadding()`, never `safeDrawingPadding()`). A `swap_vert`
   button beside the fields exchanges their texts; nothing is stored before *Save*, and names another
   record already has are refused in the dialog. *Delete* asks in an `AlertDialog` first and removes the
-  records and their cover files. Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
+  records and their cover files. Back clears a selection first and only then leaves the Library
+  (`NavigationBackHandler`, as Android's own selection bar does). Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
 - The *Library*'s app bar has an info button while nothing is selected. It opens the **About** sheet, ported
   from TKMiniMusic (`about/`): icon, version, licence, *Open source licenses* and *Source code and
   contributors*. The sheets' own `statusBarsPadding()` and empty `contentWindowInsets` are deliberate:

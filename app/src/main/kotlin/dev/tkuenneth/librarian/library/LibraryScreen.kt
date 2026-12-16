@@ -80,6 +80,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.window.core.layout.WindowSizeClass
 import coil3.compose.AsyncImage
 import dev.tkuenneth.librarian.DialogButton
@@ -137,6 +140,11 @@ fun LibraryScreen(
     onRevealed: () -> Unit,
 ) {
     var showAbout by rememberSaveable { mutableStateOf(false) }
+    NavigationBackHandler(
+        state = rememberNavigationEventState(currentInfo = NavigationEventInfo.None),
+        isBackEnabled = selectedIds.isNotEmpty(),
+        onBackCompleted = onClearSelection,
+    )
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {

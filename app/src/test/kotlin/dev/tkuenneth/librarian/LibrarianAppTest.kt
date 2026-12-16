@@ -123,6 +123,9 @@ class LibrarianAppTest {
     private fun action(label: Int) =
         composeTestRule.onNodeWithContentDescription(composeTestRule.activity.getString(label))
 
+    private fun pressBack() =
+        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+
     private fun button(label: Int) = composeTestRule.onNodeWithText(composeTestRule.activity.getString(label))
 
     @Test
@@ -158,6 +161,23 @@ class LibrarianAppTest {
         action(R.string.clear_selection).performClick()
         composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
         action(R.string.clear_selection).assertDoesNotExist()
+    }
+
+    @Test
+    fun backDuringASelection_clearsItBeforeItLeavesTheLibrary() {
+        selectInTheLibrary(NIGHT_FERRY)
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+
+        pressBack()
+
+        composeTestRule.onNodeWithText(library).assertIsSelected()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
+        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
+
+        pressBack()
+
+        composeTestRule.onNodeWithText(scan).assertIsSelected()
     }
 
     @Test
@@ -221,7 +241,7 @@ class LibrarianAppTest {
         composeTestRule.onNodeWithText(library).performClick()
         composeTestRule.onNodeWithText(libraryEmpty).assertIsDisplayed()
 
-        composeTestRule.runOnUiThread { composeTestRule.activity.onBackPressedDispatcher.onBackPressed() }
+        pressBack()
 
         composeTestRule.onNodeWithText(scan).assertIsSelected()
         composeTestRule.onNodeWithText(allowCamera).assertIsDisplayed()
