@@ -67,8 +67,8 @@ class ScanViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ScanState.ModelStarting)
 
-    suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) =
-        camera.show(lifecycleOwner, viewfinder)
+    suspend fun showCamera(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) =
+        camera.show(lifecycleOwner, viewfinders)
 
     fun downloadModel() {
         viewModelScope.launch { modelStore.download() }

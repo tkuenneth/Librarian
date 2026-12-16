@@ -25,8 +25,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.SessionConfig
 import androidx.camera.core.SurfaceRequest
-import androidx.camera.core.UseCaseGroup
 import androidx.camera.core.ViewPort
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -36,7 +36,6 @@ import androidx.lifecycle.LifecycleOwner
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.concurrent.Executors
 import javax.inject.Inject
-import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.channels.trySendBlocking
@@ -49,10 +48,13 @@ import kotlinx.coroutines.flow.callbackFlow
 
 data class Viewfinder(val width: Int, val height: Int, val rotation: Int)
 
+private fun Viewfinder.showsTheSameAreaAs(other: Viewfinder): Boolean =
+    width == other.width && height == other.height && (rotation - other.rotation) % 2 == 0
+
 interface ScanCamera {
     val surfaceRequest: StateFlow<SurfaceRequest?>
     val frames: Flow<Bitmap>
-    suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder)
+    suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>)
 }
 
 class CameraXScanCamera @Inject constructor(
@@ -77,7 +79,6 @@ class CameraXScanCamera @Inject constructor(
         )
         .build()
 
-
     override val frames: Flow<Bitmap> = callbackFlow {
         val executor = Executors.newSingleThreadExecutor()
         analysis.setAnalyzer(executor) { image ->
@@ -89,23 +90,30 @@ class CameraXScanCamera @Inject constructor(
         }
     }.buffer(Channel.RENDEZVOUS)
 
-    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) {
+    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) {
         val cameraProvider = ProcessCameraProvider.awaitInstance(context)
+        var bound: Pair<Viewfinder, SessionConfig>? = null
+        try {
+            viewfinders.collect { viewfinder ->
+                preview.targetRotation = viewfinder.rotation
+                analysis.targetRotation = viewfinder.rotation
+                if (bound?.first?.showsTheSameAreaAs(viewfinder) != true) {
+                    val session = session(viewfinder)
+                    cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, session)
+                    bound = viewfinder to session
+                }
+            }
+        } finally {
+            bound?.let { (_, session) -> cameraProvider.unbind(session) }
+            _surfaceRequest.value = null
+        }
+    }
+
+    private fun session(viewfinder: Viewfinder): SessionConfig {
         val viewPort = ViewPort.Builder(Rational(viewfinder.width, viewfinder.height), viewfinder.rotation)
             .setScaleType(ViewPort.FILL_CENTER)
             .build()
-        val useCases = UseCaseGroup.Builder()
-            .addUseCase(preview)
-            .addUseCase(analysis)
-            .setViewPort(viewPort)
-            .build()
-        cameraProvider.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, useCases)
-        try {
-            awaitCancellation()
-        } finally {
-            cameraProvider.unbindAll()
-            _surfaceRequest.value = null
-        }
+        return SessionConfig.Builder(preview, analysis).setViewPort(viewPort).build()
     }
 
     private companion object {

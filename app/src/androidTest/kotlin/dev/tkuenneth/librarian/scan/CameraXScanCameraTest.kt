@@ -19,16 +19,24 @@ package dev.tkuenneth.librarian.scan
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.SurfaceTexture
 import android.view.Surface
+import androidx.camera.core.SurfaceRequest
+import androidx.core.graphics.get
+import androidx.core.graphics.scale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.testing.TestLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.rule.GrantPermissionRule
 import com.google.common.truth.Truth.assertThat
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -48,25 +56,44 @@ class CameraXScanCameraTest {
     private val camera = runBlocking(Dispatchers.Main) { CameraXScanCamera(context) }
     private val lifecycleOwner = TestLifecycleOwner(Lifecycle.State.RESUMED)
 
-    private fun firstFrame(viewfinder: Viewfinder): Bitmap = runBlocking {
-        val showing = launch(Dispatchers.Main) { camera.show(lifecycleOwner, viewfinder) }
+    private val surfaceRequests = mutableListOf<SurfaceRequest>()
+
+    private fun <T> showing(viewfinders: Flow<Viewfinder>, block: suspend () -> T): T = runBlocking {
+        val showing = launch(Dispatchers.Main) { camera.show(lifecycleOwner, viewfinders) }
         val previewing = launch(Dispatchers.Main) {
-            val request = camera.surfaceRequest.filterNotNull().first()
-            val texture = SurfaceTexture(0).apply {
-                setDefaultBufferSize(request.resolution.width, request.resolution.height)
-            }
-            val surface = Surface(texture)
-            request.provideSurface(surface, context.mainExecutor) {
-                surface.release()
-                texture.release()
+            camera.surfaceRequest.filterNotNull().collect { request ->
+                surfaceRequests += request
+                val texture = SurfaceTexture(0).apply {
+                    setDefaultBufferSize(request.resolution.width, request.resolution.height)
+                }
+                val surface = Surface(texture)
+                request.provideSurface(surface, context.mainExecutor) {
+                    surface.release()
+                    texture.release()
+                }
             }
         }
         try {
-            withTimeout(FIRST_FRAME_TIMEOUT_MILLIS) { camera.frames.first() }
+            withTimeout(FIRST_FRAME_TIMEOUT_MILLIS) { block() }
         } finally {
             previewing.cancelAndJoin()
             showing.cancelAndJoin()
         }
+    }
+
+    private fun firstFrame(viewfinder: Viewfinder): Bitmap = showing(MutableStateFlow(viewfinder)) { camera.frames.first() }
+
+    private fun Bitmap.turned(): Bitmap =
+        Bitmap.createBitmap(this, 0, 0, width, height, Matrix().apply { postRotate(HALF_TURN) }, true)
+
+    private fun Bitmap.differenceTo(other: Bitmap): Double {
+        val mine = scale(COMPARED_SIDE, COMPARED_SIDE)
+        val theirs = other.scale(COMPARED_SIDE, COMPARED_SIDE)
+        return (0 until COMPARED_SIDE * COMPARED_SIDE).sumOf {
+            val x = it % COMPARED_SIDE
+            val y = it / COMPARED_SIDE
+            abs(Color.green(mine[x, y]) - Color.green(theirs[x, y]))
+        } / (COMPARED_SIDE * COMPARED_SIDE).toDouble()
     }
 
     @Test
@@ -84,6 +111,30 @@ class CameraXScanCameraTest {
     }
 
     @Test
+    fun turningTheDeviceUpsideDown_turnsTheFramesOfTheRunningCamera() {
+        val viewfinders = MutableStateFlow(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
+        showing(viewfinders) {
+            val before = camera.frames.first { it.differenceTo(it.turned()) > CLEAR_DIFFERENCE }
+            viewfinders.value = viewfinders.value.copy(rotation = Surface.ROTATION_180)
+            camera.frames.first { it.turned().differenceTo(before) < it.differenceTo(before) / 2 }
+        }
+        assertThat(surfaceRequests).hasSize(1)
+    }
+
+    @Test
+    fun turningTheDeviceOnItsSide_deliversFramesInTheNewProportions() {
+        val viewfinders = MutableStateFlow(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
+        val frame = showing(viewfinders) {
+            camera.frames.first()
+            viewfinders.value = Viewfinder(PREVIEW_HEIGHT, PREVIEW_WIDTH, Surface.ROTATION_90)
+            camera.frames.first { it.width > it.height }
+        }
+        assertThat(frame.width.toFloat() / frame.height)
+            .isWithin(PROPORTION_TOLERANCE)
+            .of(PREVIEW_HEIGHT.toFloat() / PREVIEW_WIDTH)
+    }
+
+    @Test
     fun onceTheCameraIsNoLongerShown_thePreviewIsGone() {
         firstFrame(Viewfinder(PREVIEW_WIDTH, PREVIEW_HEIGHT, Surface.ROTATION_0))
         assertThat(camera.surfaceRequest.value).isNull()
@@ -91,6 +142,9 @@ class CameraXScanCameraTest {
 
     private companion object {
         const val PREVIEW_WIDTH = 1080
+        const val HALF_TURN = 180f
+        const val COMPARED_SIDE = 32
+        const val CLEAR_DIFFERENCE = 10.0
         const val PREVIEW_HEIGHT = 1920
         const val PROPORTION_TOLERANCE = 0.02f
         const val DEFAULT_ANALYSIS_SHORT_SIDE = 480

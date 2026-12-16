@@ -30,7 +30,7 @@ import dev.tkuenneth.librarian.scan.ScanCamera
 import dev.tkuenneth.librarian.scan.Viewfinder
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -42,10 +42,9 @@ class FakeScanCamera @Inject constructor() : ScanCamera {
     val shownTo = mutableListOf<LifecycleOwner>()
     val viewfinders = mutableListOf<Viewfinder>()
 
-    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinder: Viewfinder) {
+    override suspend fun show(lifecycleOwner: LifecycleOwner, viewfinders: Flow<Viewfinder>) {
         shownTo += lifecycleOwner
-        viewfinders += viewfinder
-        awaitCancellation()
+        viewfinders.collect { this.viewfinders += it }
     }
 }
 

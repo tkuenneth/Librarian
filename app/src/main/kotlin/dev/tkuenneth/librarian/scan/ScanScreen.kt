@@ -60,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,7 +68,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -84,6 +84,7 @@ import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.StatusBarProtection
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.screenMargin
+import kotlinx.coroutines.flow.filter
 
 @Composable
 fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewModel()) {
@@ -100,12 +101,14 @@ fun ScanRoute(onShowInLibrary: () -> Unit, viewModel: ScanViewModel = hiltViewMo
         hasCameraPermission = context.hasCameraPermission()
     }
     val lifecycleOwner = LocalLifecycleOwner.current
-    val rotation = LocalView.current.display.rotation
+    val rotation by rememberDisplayRotation()
     var viewfinderSize by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(lifecycleOwner, hasCameraPermission, viewfinderSize, rotation) {
-        if (hasCameraPermission && viewfinderSize != IntSize.Zero) {
+    LaunchedEffect(lifecycleOwner, hasCameraPermission) {
+        if (hasCameraPermission) {
+            val viewfinders = snapshotFlow { Viewfinder(viewfinderSize.width, viewfinderSize.height, rotation) }
+                .filter { it.width > 0 && it.height > 0 }
             try {
-                viewModel.showCamera(lifecycleOwner, Viewfinder(viewfinderSize.width, viewfinderSize.height, rotation))
+                viewModel.showCamera(lifecycleOwner, viewfinders)
             } catch (_: SecurityException) {
                 hasCameraPermission = false
             }

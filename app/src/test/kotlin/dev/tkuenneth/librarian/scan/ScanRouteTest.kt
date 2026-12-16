@@ -17,6 +17,9 @@
 package dev.tkuenneth.librarian.scan
 
 import android.graphics.Bitmap
+import android.hardware.display.DisplayManager
+import android.view.Display
+import android.view.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -94,6 +97,17 @@ class ScanRouteTest {
         showRoute()
         val viewfinder = camera.viewfinders.last()
         assertTrue(viewfinder.width > 0 && viewfinder.height > 0)
+    }
+
+    @Test
+    fun turningTheDisplayUpsideDown_reachesTheCameraWithoutStartingItAgain() {
+        showRoute()
+        val before = camera.viewfinders.last()
+        val display = application.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)
+        composeTestRule.runOnIdle { shadowOf(display).setRotation(Surface.ROTATION_180) }
+        composeTestRule.waitForIdle()
+        assertEquals(before.copy(rotation = Surface.ROTATION_180), camera.viewfinders.last())
+        assertEquals(1, camera.shownTo.size)
     }
 
     @Test
