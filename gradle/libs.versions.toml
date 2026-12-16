@@ -1,4 +1,5 @@
 [versions]
+appcompat = "1.8.0"
 compileSdk = "37"
 compileSdkMinor = "1"
 minSdk = "33"
@@ -33,6 +34,7 @@ junit = "4.13.2"
 robolectric = "4.18.1"
 
 [libraries]
+androidx-appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }

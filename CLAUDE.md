@@ -79,7 +79,9 @@ file carries everything a session needs. It is the only place for working rules 
 ## How the app is built
 
 - Kotlin, Jetpack Compose, one `:app` module, package `dev.tkuenneth.librarian`, min SDK 33.
-- **Material 3 Expressive**: `MaterialExpressiveTheme` with dynamic colour (`LibrarianTheme.kt`).
+- **Material 3 Expressive**: `MaterialExpressiveTheme` with dynamic colour (`LibrarianTheme.kt`),
+  the only theme of our own. The window theme is `Theme.AppCompat.DayNight.NoActionBar`, named in the
+  manifest as in TKMiniMusic, so the window is dark in dark mode (`WindowThemeTest`); no `themes.xml`.
 - **Material 3 Adaptive**: `NavigationSuiteScaffold` with `NavigationSuiteItem`s. Google's default
   type is used except in a wide, compact-height window that is not in tabletop posture, which gets
   the collapsed rail (Thomas wants the rail on a phone on its side); `navigationSuiteType` in

@@ -265,7 +265,7 @@ private fun MainActionButton(label: String, onClick: () -> Unit, modifier: Modif
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun ModelCard(message: String, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit = {}) {
-    Card(modifier = modifier, shape = MaterialTheme.shapes.extraLarge) {
+    Card(modifier = modifier) {
         Column(modifier = Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             Text(text = message, style = MaterialTheme.typography.titleLargeEmphasized)
             content()
