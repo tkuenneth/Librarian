@@ -106,12 +106,16 @@ fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
     val revealId by viewModel.revealId.collectAsStateWithLifecycle()
     val deleteDialogVisible by viewModel.deleteDialogVisible.collectAsStateWithLifecycle()
     val edit by viewModel.edit.collectAsStateWithLifecycle()
+    val shownCover by viewModel.shownCover.collectAsStateWithLifecycle()
     LibraryScreen(
         bands = bands,
         selectedIds = selectedIds,
         revealId = revealId,
         edit = edit,
         deleteDialogVisible = deleteDialogVisible,
+        shownCover = shownCover,
+        onShowCover = viewModel::showCover,
+        onHideCover = viewModel::hideCover,
         onToggleSelection = viewModel::toggleSelection,
         onSelect = viewModel::select,
         onClearSelection = viewModel::clearSelection,
@@ -132,6 +136,9 @@ fun LibraryScreen(
     revealId: Long?,
     edit: RecordEdit?,
     deleteDialogVisible: Boolean,
+    shownCover: StoredRecord?,
+    onShowCover: (StoredRecord) -> Unit,
+    onHideCover: () -> Unit,
     onToggleSelection: (Long) -> Unit,
     onSelect: (Long) -> Unit,
     onClearSelection: () -> Unit,
@@ -167,11 +174,12 @@ fun LibraryScreen(
                 if (shown.isEmpty()) {
                     EmptyLibrary(innerPadding)
                 } else {
-                    BandSections(shown, selectedIds, revealId, onToggleSelection, onSelect, onRevealed, innerPadding)
+                    BandSections(shown, selectedIds, revealId, onShowCover, onToggleSelection, onSelect, onRevealed, innerPadding)
                 }
             }
         }
     }
+    CoverDialog(shownCover, onHideCover)
     edit?.let { EditRecordDialog(it, onSaveEdit, onDismissEdit) }
     if (deleteDialogVisible) {
         DeleteDialog(selectedIds.size, onConfirmDelete, onDismissDelete)
@@ -214,6 +222,7 @@ private fun BandSections(
     bands: List<BandSection>,
     selectedIds: Set<Long>,
     revealId: Long?,
+    onShowCover: (StoredRecord) -> Unit,
     onToggleSelection: (Long) -> Unit,
     onSelect: (Long) -> Unit,
     onRevealed: () -> Unit,
@@ -270,7 +279,7 @@ private fun BandSections(
                                 RecordTile(
                                     stored = stored,
                                     selected = stored.id in selectedIds,
-                                    onClick = { if (selecting) onToggleSelection(stored.id) },
+                                    onClick = { if (selecting) onToggleSelection(stored.id) else onShowCover(stored) },
                                     onLongClick = { onSelect(stored.id) },
                                     modifier = if (stored.id == revealId) {
                                         moving
@@ -358,10 +367,10 @@ private fun RecordTile(
 }
 
 @Composable
-private fun Cover(cover: File?, modifier: Modifier = Modifier) {
+internal fun Cover(cover: File?, modifier: Modifier = Modifier, contentDescription: String? = null) {
     AsyncImage(
         model = cover,
-        contentDescription = null,
+        contentDescription = contentDescription,
         modifier = modifier
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .testTag(LIBRARY_COVER_TAG),

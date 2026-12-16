@@ -62,6 +62,9 @@ file carries everything a session needs. It is the only place for working rules 
   (as Android's Files app). *Delete* asks in an `AlertDialog` first and removes the
   records and their cover files. Back clears a selection first and only then leaves the Library
   (`NavigationBackHandler`, as Android's own selection bar does). Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
+- Without a selection, a tap on an album fades in its cover (`CoverDialog`): centred, as large as saved (512
+  pixels) and smaller only where the window is, on Material's `Scrim` in a full-screen `Dialog`. It closes by
+  itself after 5 seconds (a timer in `LibraryViewModel`), on a tap anywhere and on Back (Thomas).
 - The *Library*'s app bar has an info button while nothing is selected. It opens the **About** sheet, ported
   from TKMiniMusic (`about/`): icon, version, licence, *Open source licenses* and *Source code and
   contributors*. The sheets' own `statusBarsPadding()` and empty `contentWindowInsets` are deliberate:

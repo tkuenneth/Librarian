@@ -24,6 +24,8 @@ import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.record.StoredRecord
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -54,6 +56,25 @@ class LibraryViewModel @Inject constructor(
 
     private val _edit = MutableStateFlow<RecordEdit?>(null)
     val edit: StateFlow<RecordEdit?> = _edit.asStateFlow()
+
+    private val _shownCover = MutableStateFlow<StoredRecord?>(null)
+    val shownCover: StateFlow<StoredRecord?> = _shownCover.asStateFlow()
+
+    private var coverTimeout: Job? = null
+
+    fun showCover(stored: StoredRecord) {
+        coverTimeout?.cancel()
+        _shownCover.value = stored
+        coverTimeout = viewModelScope.launch {
+            delay(COVER_SHOWN_MILLIS)
+            _shownCover.value = null
+        }
+    }
+
+    fun hideCover() {
+        coverTimeout?.cancel()
+        _shownCover.value = null
+    }
 
     fun toggleSelection(id: Long) = selection.toggle(id)
 
@@ -103,7 +124,8 @@ class LibraryViewModel @Inject constructor(
 
     override fun onCleared() = selection.clear()
 
-    private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
+    companion object {
+        internal const val COVER_SHOWN_MILLIS = 5_000L
+        private const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

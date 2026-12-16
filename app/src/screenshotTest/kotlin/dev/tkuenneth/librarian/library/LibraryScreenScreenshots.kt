@@ -95,6 +95,12 @@ fun EditingARecordWithTheNamesOfAnother() =
 @Composable
 fun DeletingRecords() = Library(records, selectedIds = setOf(1, 2), deleteDialogVisible = true)
 
+@PreviewTest
+@Phone
+@LowWindows
+@Composable
+fun ShowingACover() = Library(records, shownCover = records.first())
+
 @OptIn(ExperimentalCoilApi::class)
 @Composable
 private fun Library(
@@ -102,6 +108,7 @@ private fun Library(
     selectedIds: Set<Long> = emptySet(),
     edit: RecordEdit? = null,
     deleteDialogVisible: Boolean = false,
+    shownCover: StoredRecord? = null,
 ) {
     LibrarianTheme {
         CompositionLocalProvider(LocalAsyncImagePreviewHandler provides AsyncImagePreviewHandler { ColorImage(COVER_COLOR) }) {
@@ -111,6 +118,9 @@ private fun Library(
                 revealId = null,
                 edit = edit,
                 deleteDialogVisible = deleteDialogVisible,
+                shownCover = shownCover,
+                onShowCover = {},
+                onHideCover = {},
                 onToggleSelection = {},
                 onSelect = {},
                 onClearSelection = {},

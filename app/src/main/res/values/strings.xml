@@ -50,4 +50,5 @@
     <string name="show_in_library">Show in library</string>
     <string name="save">Save</string>
     <string name="dismiss">Dismiss</string>
+    <string name="close_cover">Close cover</string>
 </resources>

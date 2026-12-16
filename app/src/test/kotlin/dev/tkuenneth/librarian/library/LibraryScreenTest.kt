@@ -104,6 +104,7 @@ class LibraryScreenTest {
     }
     private val manyOfOneBand = (1L..MANY).map { StoredRecord(it, NIGHT_FERRY.copy(album = "Album $it")) }
     private val systemBar by lazy { with(composeTestRule.density) { SYSTEM_BAR.toDp() } }
+    private val shownCovers = mutableListOf<StoredRecord>()
     private val toggled = mutableListOf<Long>()
     private val longPressed = mutableListOf<Long>()
     private var revealed = 0
@@ -126,6 +127,9 @@ class LibraryScreenTest {
                 revealId = revealId,
                 edit = null,
                 deleteDialogVisible = deleteDialogVisible,
+                shownCover = null,
+                onShowCover = { shownCovers += it },
+                onHideCover = {},
                 onToggleSelection = { toggled += it },
                 onSelect = { longPressed += it },
                 onClearSelection = { cleared++ },
@@ -167,9 +171,10 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun withoutASelection_aTapSelectsNothing() {
+    fun withoutASelection_aTapShowsTheCoverAndSelectsNothing() {
         show(twoRecords)
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).performClick()
+        assertEquals(listOf(NIGHT_FERRY), shownCovers.map { it.record })
         assertTrue(toggled.isEmpty())
     }
 
@@ -179,6 +184,7 @@ class LibraryScreenTest {
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).performClick()
         composeTestRule.onNodeWithText(GLASS_HARBOUR.album).performClick()
         assertEquals(listOf(1L, 2L), toggled)
+        assertTrue(shownCovers.isEmpty())
     }
 
     @Test

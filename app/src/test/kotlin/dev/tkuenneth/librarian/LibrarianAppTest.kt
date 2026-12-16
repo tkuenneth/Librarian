@@ -171,6 +171,21 @@ class LibrarianAppTest {
     }
 
     @Test
+    fun aTappedCover_survivesARecreationAndAnotherTapClosesIt() {
+        runBlocking { repository.save(NIGHT_FERRY) }
+        composeTestRule.onNodeWithText(library).performClick()
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).performClick()
+        action(R.string.close_cover).assertIsDisplayed()
+        composeTestRule.activityRule.scenario.recreate()
+        composeTestRule.onNodeWithContentDescription(NIGHT_FERRY.album).assertIsDisplayed()
+
+        action(R.string.close_cover).performClick()
+
+        action(R.string.close_cover).assertDoesNotExist()
+        assertNotSelected(NIGHT_FERRY)
+    }
+
+    @Test
     fun aSelectedRecord_canBeDeletedAfterAConfirmation() {
         selectInTheLibrary(NIGHT_FERRY)
         action(R.string.delete).performClick()

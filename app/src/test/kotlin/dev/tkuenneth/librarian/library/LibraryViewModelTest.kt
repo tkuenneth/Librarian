@@ -17,7 +17,9 @@
 package dev.tkuenneth.librarian.library
 
 import dev.tkuenneth.librarian.data.LibrarySelection
+import dev.tkuenneth.librarian.library.LibraryViewModel.Companion.COVER_SHOWN_MILLIS
 import dev.tkuenneth.librarian.record.RecognizedRecord
+import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.testsupport.FakeRecordRepository
 import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.MainDispatcherRule
@@ -59,6 +61,29 @@ class LibraryViewModelTest {
     @Test
     fun beforeTheRecordsHaveArrived_thereAreNoBandsYet() {
         assertNull(LibraryViewModel(repository, LibrarySelection()).bands.value)
+    }
+
+    @Test
+    fun aShownCover_disappearsAfterItsTime() = runTest {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.showCover(GLASS_HARBOUR_STORED)
+        testScheduler.advanceTimeBy(COVER_SHOWN_MILLIS)
+        assertEquals(GLASS_HARBOUR_STORED, viewModel.shownCover.value)
+        testScheduler.advanceTimeBy(1)
+        testScheduler.runCurrent()
+        assertNull(viewModel.shownCover.value)
+    }
+
+    @Test
+    fun aCoverShownAfterAnotherWasClosed_getsItsFullTime() = runTest {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.showCover(GLASS_HARBOUR_STORED)
+        testScheduler.advanceTimeBy(COVER_SHOWN_MILLIS / 2)
+        viewModel.hideCover()
+        assertNull(viewModel.shownCover.value)
+        viewModel.showCover(NIGHT_FERRY_STORED)
+        testScheduler.advanceTimeBy(COVER_SHOWN_MILLIS)
+        assertEquals(NIGHT_FERRY_STORED, viewModel.shownCover.value)
     }
 
     @Test
@@ -178,6 +203,8 @@ class LibraryViewModelTest {
 
     private companion object {
         const val RECORD_ID = 7L
+        val GLASS_HARBOUR_STORED = StoredRecord(RECORD_ID, GLASS_HARBOUR)
+        val NIGHT_FERRY_STORED = StoredRecord(RECORD_ID + 1, NIGHT_FERRY)
         val DAY_FERRY = NIGHT_FERRY.copy(album = "Day Ferry")
     }
 }
