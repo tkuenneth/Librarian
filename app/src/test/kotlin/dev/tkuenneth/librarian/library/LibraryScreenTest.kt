@@ -20,13 +20,18 @@ import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.assertIsDisplayed
@@ -41,6 +46,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -49,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
@@ -65,6 +72,7 @@ import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.TALL_COMPACT_WINDOW
 import dev.tkuenneth.librarian.testsupport.TALL_EXPANDED_WINDOW
+import dev.tkuenneth.librarian.translucentSurface
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
@@ -97,6 +105,7 @@ class LibraryScreenTest {
     private val manyOfOneBand = (1L..MANY).map { StoredRecord(it, NIGHT_FERRY.copy(album = "Album $it")) }
     private val systemBar by lazy { with(composeTestRule.density) { SYSTEM_BAR.toDp() } }
     private val toggled = mutableListOf<Long>()
+    private val longPressed = mutableListOf<Long>()
     private var revealed = 0
     private var cleared = 0
     private var editRequested = 0
@@ -118,6 +127,7 @@ class LibraryScreenTest {
                 edit = null,
                 deleteDialogVisible = deleteDialogVisible,
                 onToggleSelection = { toggled += it },
+                onSelect = { longPressed += it },
                 onClearSelection = { cleared++ },
                 onEdit = { editRequested++ },
                 onSaveEdit = {},
@@ -140,10 +150,20 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun aLongPress_selectsARecord() {
+    fun aLongPress_selectsTheRecord() {
         show(twoRecords)
         composeTestRule.onNodeWithText(NIGHT_FERRY.album).performTouchInput { longClick() }
-        assertEquals(listOf(1L), toggled)
+        assertEquals(listOf(1L), longPressed)
+        assertTrue(toggled.isEmpty())
+    }
+
+    @Test
+    fun whileARecordIsSelected_aLongPressStillSelectsAndNeverToggles() {
+        show(twoRecords, selectedIds = setOf(2L))
+        composeTestRule.onNodeWithText(NIGHT_FERRY.album).performTouchInput { longClick() }
+        composeTestRule.onNodeWithText(GLASS_HARBOUR.album).performTouchInput { longClick() }
+        assertEquals(listOf(1L, 2L), longPressed)
+        assertTrue(toggled.isEmpty())
     }
 
     @Test
@@ -255,7 +275,7 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun records_areShownWithOnlyTheirAlbumBelowTheirBand() {
+    fun records_areShownWithTheirAlbumBelowTheirBand() {
         show(twoRecords)
         listOf(GLASS_HARBOUR, NIGHT_FERRY).forEach { record ->
             composeTestRule.onNodeWithText(record.album).assertIsDisplayed()
@@ -325,6 +345,35 @@ class LibraryScreenTest {
         assertEquals(row.first().width.value, cover.width.value, ROUNDING)
         assertEquals(cover.width.value, cover.height.value, ROUNDING)
         assertTrue(with(composeTestRule.density) { cover.width.roundToPx() } <= THUMBNAIL_SIDE)
+    }
+
+    @Test
+    fun theAlbum_isWrittenAcrossTheTopOfItsCover() {
+        show(listOf(StoredRecord(1, GLASS_HARBOUR)))
+        val cover = composeTestRule.onNodeWithTag(LIBRARY_COVER_TAG, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        val album = composeTestRule.onNodeWithText(GLASS_HARBOUR.album, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertEquals((cover.left + TITLE_HORIZONTAL_PADDING).value, album.left.value, ROUNDING)
+        assertEquals((cover.top + TITLE_VERTICAL_PADDING).value, album.top.value, ROUNDING)
+        assertEquals((cover.right - TITLE_HORIZONTAL_PADDING).value, album.right.value, ROUNDING)
+        assertEquals(cover.bottom, tileBounds(GLASS_HARBOUR.album).bottom)
+    }
+
+    @Test
+    fun inTheLightTheme_theAlbumIsReadableOnAnyCover() = assertTheAlbumIsReadableOnAnyCover()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun inTheDarkTheme_theAlbumIsReadableOnAnyCover() = assertTheAlbumIsReadableOnAnyCover()
+
+    private fun assertTheAlbumIsReadableOnAnyCover() {
+        lateinit var colors: ColorScheme
+        composeTestRule.setContent { LibrarianTheme { colors = MaterialTheme.colorScheme } }
+        composeTestRule.waitForIdle()
+        for (cover in listOf(Color.Black, Color.White)) {
+            val behindTheAlbum = colors.translucentSurface.compositeOver(cover).toArgb()
+            val contrast = ColorUtils.calculateContrast(colors.onSurface.toArgb(), behindTheAlbum)
+            assertTrue("$contrast on $cover", contrast >= READABLE_CONTRAST)
+        }
     }
 
     @Test
@@ -458,6 +507,7 @@ class LibraryScreenTest {
         const val MANY = 60L
         const val FRAMES_TO_MIDWAY = 5
         const val NARROWEST_MEDIUM_WINDOW = "w600dp-h1200dp"
+        const val READABLE_CONTRAST = 4.5
         const val ROUNDING = 1f
         const val SECOND_ALBUM = "Windowsill"
         const val SYSTEM_BAR = 48

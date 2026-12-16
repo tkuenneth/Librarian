@@ -89,7 +89,7 @@ fun LibrarianTopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.surface.copy(alpha = TOP_BAR_ALPHA),
+            containerColor = MaterialTheme.colorScheme.translucentSurface,
         ),
     )
 }
@@ -107,5 +107,3 @@ fun IconAction(@DrawableRes icon: Int, @StringRes label: Int, onClick: () -> Uni
         }
     }
 }
-
-private const val TOP_BAR_ALPHA = 0.8f

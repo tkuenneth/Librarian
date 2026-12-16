@@ -34,6 +34,8 @@ class LibrarySelection @Inject constructor() {
 
     fun toggle(id: Long) = _selectedIds.update { if (id in it) it - id else it + id }
 
+    fun select(id: Long) = _selectedIds.update { it + id }
+
     fun clear() {
         _selectedIds.value = emptySet()
         _revealId.value = null

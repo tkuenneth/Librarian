@@ -38,6 +38,15 @@ class LibrarySelectionTest {
     }
 
     @Test
+    fun selecting_addsARecordAndLeavesASelectedOneAlone() {
+        selection.select(FIRST)
+        selection.select(SECOND)
+        assertEquals(setOf(FIRST, SECOND), selection.selectedIds.value)
+        selection.select(FIRST)
+        assertEquals(setOf(FIRST, SECOND), selection.selectedIds.value)
+    }
+
+    @Test
     fun showing_selectsOnlyThatRecordAndAsksToRevealIt() {
         selection.toggle(FIRST)
         selection.show(SECOND)

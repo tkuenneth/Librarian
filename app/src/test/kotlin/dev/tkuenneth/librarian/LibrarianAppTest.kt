@@ -39,6 +39,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dev.tkuenneth.librarian.data.RecordRepository
 import dev.tkuenneth.librarian.record.RecognizedRecord
 import dev.tkuenneth.librarian.testsupport.FakeScanCamera
+import dev.tkuenneth.librarian.testsupport.GLASS_HARBOUR
 import dev.tkuenneth.librarian.testsupport.NIGHT_FERRY
 import dev.tkuenneth.librarian.testsupport.PHONE_ON_ITS_SIDE_WINDOW
 import dev.tkuenneth.librarian.testsupport.UPRIGHT_PHONE_WINDOW
@@ -104,20 +105,30 @@ class LibrarianAppTest {
     fun aSelectionInTheLibrary_survivesARecreationAndEndsWhenTheLibraryIsLeft() {
         runBlocking { repository.save(NIGHT_FERRY) }
         composeTestRule.onNodeWithText(library).performClick()
-        composeTestRule.onNodeWithText(NIGHT_FERRY.album).performTouchInput { longClick() }
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+        longPress(NIGHT_FERRY)
+        assertSelected(NIGHT_FERRY)
         composeTestRule.activityRule.scenario.recreate()
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+        assertSelected(NIGHT_FERRY)
         composeTestRule.onNodeWithText(scan).performClick()
         composeTestRule.onNodeWithText(library).performClick()
-        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
+        assertNotSelected(NIGHT_FERRY)
     }
 
     private fun selectInTheLibrary(record: RecognizedRecord) {
         runBlocking { repository.save(record) }
         composeTestRule.onNodeWithText(library).performClick()
+        longPress(record)
+    }
+
+    private fun longPress(record: RecognizedRecord) =
         composeTestRule.onNodeWithText(record.album).performTouchInput { longClick() }
+
+    private fun assertSelected(record: RecognizedRecord) =
+        composeTestRule.onNode(hasText(record.album) and isSelected()).assertIsDisplayed()
+
+    private fun assertNotSelected(record: RecognizedRecord) {
+        composeTestRule.onNodeWithText(record.album).assertIsDisplayed()
+        composeTestRule.onNode(hasText(record.album) and isSelected()).assertDoesNotExist()
     }
 
     private fun action(label: Int) =
@@ -135,12 +146,28 @@ class LibrarianAppTest {
         action(R.string.edit).performClick()
         button(R.string.cancel).performClick()
         button(R.string.edit_record).assertDoesNotExist()
+        assertSelected(NIGHT_FERRY)
         action(R.string.edit).performClick()
         composeTestRule.onNode(hasSetTextAction() and hasText(NIGHT_FERRY.artist)).performTextReplacement(NEW_BAND)
         button(R.string.save).performClick()
         button(R.string.edit_record).assertDoesNotExist()
         composeTestRule.onNodeWithText(NEW_BAND).assertIsDisplayed()
         composeTestRule.onNodeWithText(NIGHT_FERRY.artist).assertDoesNotExist()
+        assertNotSelected(NIGHT_FERRY)
+    }
+
+    @Test
+    @Config(qualifiers = UPRIGHT_PHONE_WINDOW)
+    fun duringASelection_aLongPressOnlyAddsWhileATapAlsoRemoves() {
+        runBlocking { repository.save(GLASS_HARBOUR) }
+        selectInTheLibrary(NIGHT_FERRY)
+        longPress(GLASS_HARBOUR)
+        longPress(GLASS_HARBOUR)
+        assertSelected(NIGHT_FERRY)
+        assertSelected(GLASS_HARBOUR)
+        composeTestRule.onNodeWithText(GLASS_HARBOUR.album).performClick()
+        assertSelected(NIGHT_FERRY)
+        assertNotSelected(GLASS_HARBOUR)
     }
 
     @Test
@@ -159,7 +186,7 @@ class LibrarianAppTest {
     fun aSelection_canBeCleared() {
         selectInTheLibrary(NIGHT_FERRY)
         action(R.string.clear_selection).performClick()
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
+        assertNotSelected(NIGHT_FERRY)
         action(R.string.clear_selection).assertDoesNotExist()
     }
 
@@ -167,13 +194,12 @@ class LibrarianAppTest {
     fun backDuringASelection_clearsItBeforeItLeavesTheLibrary() {
         selectInTheLibrary(NIGHT_FERRY)
         composeTestRule.activityRule.scenario.recreate()
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertIsDisplayed()
+        assertSelected(NIGHT_FERRY)
 
         pressBack()
 
         composeTestRule.onNodeWithText(library).assertIsSelected()
-        composeTestRule.onNodeWithText(NIGHT_FERRY.album).assertIsDisplayed()
-        composeTestRule.onNode(hasText(NIGHT_FERRY.album) and isSelected()).assertDoesNotExist()
+        assertNotSelected(NIGHT_FERRY)
 
         pressBack()
 

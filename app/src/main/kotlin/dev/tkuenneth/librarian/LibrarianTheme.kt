@@ -17,10 +17,12 @@
 package dev.tkuenneth.librarian
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 @Composable
@@ -31,3 +33,8 @@ fun LibrarianTheme(content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+internal val ColorScheme.translucentSurface: Color
+    get() = surface.copy(alpha = TRANSLUCENT_SURFACE_ALPHA)
+
+private const val TRANSLUCENT_SURFACE_ALPHA = 0.8f

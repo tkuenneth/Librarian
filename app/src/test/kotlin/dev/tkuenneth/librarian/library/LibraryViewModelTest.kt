@@ -71,6 +71,14 @@ class LibraryViewModelTest {
     }
 
     @Test
+    fun selectingARecord_addsItToTheSelection() {
+        val viewModel = LibraryViewModel(repository, LibrarySelection())
+        viewModel.toggleSelection(RECORD_ID)
+        viewModel.select(RECORD_ID + 1)
+        assertEquals(setOf(RECORD_ID, RECORD_ID + 1), viewModel.selectedIds.value)
+    }
+
+    @Test
     fun clearingTheSelection_deselectsEveryRecord() {
         val viewModel = LibraryViewModel(repository, LibrarySelection())
         viewModel.toggleSelection(RECORD_ID)
@@ -115,7 +123,7 @@ class LibraryViewModelTest {
     }
 
     @Test
-    fun savingAnEdit_changesTheSelectedRecordAndClosesTheDialog() = runTest {
+    fun savingAnEdit_changesTheRecordClosesTheDialogAndEndsTheSelection() = runTest {
         repository.save(NIGHT_FERRY)
         repository.save(GLASS_HARBOUR)
         val viewModel = editing(NIGHT_FERRY)
@@ -123,24 +131,27 @@ class LibraryViewModelTest {
         viewModel.saveEdit(DAY_FERRY)
         assertEquals(setOf(DAY_FERRY, GLASS_HARBOUR), repository.records.value.map { it.record }.toSet())
         assertNull(viewModel.edit.value)
+        assertTrue(viewModel.selectedIds.value.isEmpty())
     }
 
     @Test
-    fun anEditWithTheNamesOfAnotherRecord_isRefusedAndKeepsTheDialogOpen() = runTest {
+    fun anEditWithTheNamesOfAnotherRecord_isRefusedAndKeepsTheDialogAndTheSelection() = runTest {
         repository.save(NIGHT_FERRY)
         repository.save(DAY_FERRY)
         val viewModel = editing(NIGHT_FERRY)
         viewModel.saveEdit(DAY_FERRY)
         assertEquals(DAY_FERRY, viewModel.edit.value?.alreadyStored)
         assertEquals(setOf(NIGHT_FERRY, DAY_FERRY), repository.records.value.map { it.record }.toSet())
+        assertEquals(setOf(repository.idOf(NIGHT_FERRY)), viewModel.selectedIds.value)
     }
 
     @Test
-    fun cancellingAnEdit_changesNothing() = runTest {
+    fun cancellingAnEdit_keepsTheRecordAndTheSelection() = runTest {
         repository.save(NIGHT_FERRY)
         val viewModel = editing(NIGHT_FERRY)
         viewModel.dismissEditDialog()
         assertNull(viewModel.edit.value)
+        assertEquals(setOf(repository.idOf(NIGHT_FERRY)), viewModel.selectedIds.value)
         assertEquals(listOf(NIGHT_FERRY), repository.records.value.map { it.record })
     }
 

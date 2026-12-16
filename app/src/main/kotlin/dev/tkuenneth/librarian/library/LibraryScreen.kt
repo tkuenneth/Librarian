@@ -93,6 +93,7 @@ import dev.tkuenneth.librarian.record.RecordKind
 import dev.tkuenneth.librarian.record.StoredRecord
 import dev.tkuenneth.librarian.scan.THUMBNAIL_SIDE
 import dev.tkuenneth.librarian.screenMargin
+import dev.tkuenneth.librarian.translucentSurface
 import dev.tkuenneth.librarian.SingleBadge
 import java.io.File
 import kotlin.math.ceil
@@ -112,6 +113,7 @@ fun LibraryRoute(viewModel: LibraryViewModel = hiltViewModel()) {
         edit = edit,
         deleteDialogVisible = deleteDialogVisible,
         onToggleSelection = viewModel::toggleSelection,
+        onSelect = viewModel::select,
         onClearSelection = viewModel::clearSelection,
         onEdit = viewModel::showEditDialog,
         onSaveEdit = viewModel::saveEdit,
@@ -131,6 +133,7 @@ fun LibraryScreen(
     edit: RecordEdit?,
     deleteDialogVisible: Boolean,
     onToggleSelection: (Long) -> Unit,
+    onSelect: (Long) -> Unit,
     onClearSelection: () -> Unit,
     onEdit: () -> Unit,
     onSaveEdit: (RecognizedRecord) -> Unit,
@@ -164,7 +167,7 @@ fun LibraryScreen(
                 if (shown.isEmpty()) {
                     EmptyLibrary(innerPadding)
                 } else {
-                    BandSections(shown, selectedIds, revealId, onToggleSelection, onRevealed, innerPadding)
+                    BandSections(shown, selectedIds, revealId, onToggleSelection, onSelect, onRevealed, innerPadding)
                 }
             }
         }
@@ -212,6 +215,7 @@ private fun BandSections(
     selectedIds: Set<Long>,
     revealId: Long?,
     onToggleSelection: (Long) -> Unit,
+    onSelect: (Long) -> Unit,
     onRevealed: () -> Unit,
     contentPadding: PaddingValues,
 ) {
@@ -267,7 +271,7 @@ private fun BandSections(
                                     stored = stored,
                                     selected = stored.id in selectedIds,
                                     onClick = { if (selecting) onToggleSelection(stored.id) },
-                                    onLongClick = { onToggleSelection(stored.id) },
+                                    onLongClick = { onSelect(stored.id) },
                                     modifier = if (stored.id == revealId) {
                                         moving
                                             .bringIntoViewRequester(revealRequester)
@@ -317,34 +321,38 @@ private fun RecordTile(
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
+    val ringAlpha by animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "selection ring",
+    )
+    Box(
         modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(1f)
             .clip(MaterialTheme.shapes.medium)
             .combinedClickable(onLongClick = onLongClick, onClick = onClick)
             .semantics { this.selected = selected },
     ) {
-        val ringAlpha by animateFloatAsState(
-            targetValue = if (selected) 1f else 0f,
-            animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-            label = "selection ring",
-        )
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(MaterialTheme.shapes.medium)) {
-            Cover(stored.cover, Modifier.matchParentSize())
-            if (stored.record.kind == RecordKind.Single) SingleBadge()
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .graphicsLayer { alpha = ringAlpha }
-                    .border(RING_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
-                    .border(RING_WIDTH + RING_INNER_LINE_WIDTH, MaterialTheme.colorScheme.onPrimary, MaterialTheme.shapes.medium),
-            )
-        }
+        Cover(stored.cover, Modifier.matchParentSize())
         Text(
             text = stored.record.album,
-            modifier = Modifier.padding(vertical = LABEL_PADDING),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.translucentSurface)
+                .padding(horizontal = TITLE_HORIZONTAL_PADDING, vertical = TITLE_VERTICAL_PADDING),
+            color = MaterialTheme.colorScheme.onSurface,
             style = MaterialTheme.typography.titleMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        if (stored.record.kind == RecordKind.Single) SingleBadge()
+        Box(
+            Modifier
+                .matchParentSize()
+                .graphicsLayer { alpha = ringAlpha }
+                .border(RING_WIDTH, MaterialTheme.colorScheme.primary, MaterialTheme.shapes.medium)
+                .border(RING_WIDTH + RING_INNER_LINE_WIDTH, MaterialTheme.colorScheme.onPrimary, MaterialTheme.shapes.medium),
         )
     }
 }
@@ -366,7 +374,8 @@ internal val COMPACT_COVER_SIZE = 150.dp
 internal val MEDIUM_COVER_SIZE = 200.dp
 internal val COVER_SPACING = 16.dp
 private val BAND_SPACING = 32.dp
-private val LABEL_PADDING = 8.dp
+internal val TITLE_HORIZONTAL_PADDING = 12.dp
+internal val TITLE_VERTICAL_PADDING = 8.dp
 private val RING_WIDTH = 3.dp
 private val RING_INNER_LINE_WIDTH = 1.dp
 internal const val LIBRARY_COVER_TAG = "libraryCover"

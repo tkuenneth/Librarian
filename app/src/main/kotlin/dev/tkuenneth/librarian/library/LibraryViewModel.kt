@@ -57,6 +57,8 @@ class LibraryViewModel @Inject constructor(
 
     fun toggleSelection(id: Long) = selection.toggle(id)
 
+    fun select(id: Long) = selection.select(id)
+
     fun clearSelection() = selection.clear()
 
     fun showEditDialog() {
@@ -73,7 +75,12 @@ class LibraryViewModel @Inject constructor(
     fun saveEdit(record: RecognizedRecord) {
         val edit = _edit.value ?: return
         viewModelScope.launch {
-            _edit.value = if (repository.update(edit.stored.id, record)) null else edit.copy(alreadyStored = record)
+            if (repository.update(edit.stored.id, record)) {
+                dismissEditDialog()
+                clearSelection()
+            } else {
+                _edit.value = edit.copy(alreadyStored = record)
+            }
         }
     }
 

@@ -46,9 +46,11 @@ file carries everything a session needs. It is the only place for working rules 
   `LibrarianApplication` empties in the background, as Google's bitmap guide asks. As many covers
   as fit at 150 dp in a compact window (TKMiniMusic's width, two on an upright phone) and 200 dp from
   medium up share the row's whole width, so both margins are equal (`coverSizesInARow`). None is
-  ever wider than the saved 512 pixels (Thomas); the row gets another cover instead. A
-  selected one gets the ring TKMiniMusic draws. A long press selects a record; while anything is
-  selected a tap toggles, and the app bar shows how many are selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
+  ever wider than the saved 512 pixels (Thomas); the row gets another cover instead. The
+  album's title sits across the top of its cover (Thomas) on `surface` at 80 %, as the app bar, which keeps it readable on
+  any cover (4.5:1, tested) while the cover shines through. A
+  selected one gets the ring TKMiniMusic draws. A long press selects a record and leaves a
+  selected one alone (as Google's `recyclerview-selection`); while anything is selected a tap toggles, and the app bar shows how many are selected (Google's dynamic top app bar): *Clear selection* at the start, as in Android's own
   selection bar, then *Edit* for exactly one record, and *Delete*. *Edit* changes band, album
   and LP or Single in `EditRecordDialog`, a basic dialog in every window (Material: a full-screen dialog only below 600 dp
   width; Thomas: the ordinary dialog on a phone on its side too). It is a `BasicAlertDialog` whose title,
@@ -56,7 +58,8 @@ file carries everything a session needs. It is the only place for working rules 
   the fields above a keyboard on a phone on its side. It reacts to the keyboard only
   (`decorFitsSystemWindows = false` with `imePadding()`, never `safeDrawingPadding()`). A `swap_vert`
   button beside the fields exchanges their texts; nothing is stored before *Save*, and names another
-  record already has are refused in the dialog. *Delete* asks in an `AlertDialog` first and removes the
+  record already has are refused in the dialog. A finished action ends the selection, *Cancel* keeps it
+  (as Android's Files app). *Delete* asks in an `AlertDialog` first and removes the
   records and their cover files. Back clears a selection first and only then leaves the Library
   (`NavigationBackHandler`, as Android's own selection bar does). Leaving the Library clears the selection (`LibrarySelection`, cleared when the Library's ViewModel is cleared).
 - The *Library*'s app bar has an info button while nothing is selected. It opens the **About** sheet, ported

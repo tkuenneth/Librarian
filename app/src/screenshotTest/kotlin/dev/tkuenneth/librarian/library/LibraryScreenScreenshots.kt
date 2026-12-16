@@ -112,6 +112,7 @@ private fun Library(
                 edit = edit,
                 deleteDialogVisible = deleteDialogVisible,
                 onToggleSelection = {},
+                onSelect = {},
                 onClearSelection = {},
                 onEdit = {},
                 onSaveEdit = {},
