@@ -17,6 +17,7 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 - `./gradlew :app:testDebugScreenshotTestDefaultTestSuite` (compares the screens with their reference images)
 - `ANDROID_SERIAL=<emulator> scripts/test_backup.sh` (backs up, reinstalls and restores the app on an emulator)
 - `ANDROID_SERIAL=<serial> scripts/test_records.py` (adds 20 test albums to the debug app, `--remove` deletes them; needs librsvg and ImageMagick)
+- `python3 artwork/render_app_icon.py` (draws the app icon and writes all its files: the SVG, the launcher icon and the Play Store PNG; needs librsvg and ImageMagick)
 - `git tag 0.0.4 && git push origin 0.0.4` (GitHub builds, signs and publishes the APK of that tag)
 
 ## License

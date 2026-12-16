@@ -132,6 +132,13 @@ file carries everything a session needs. It is the only place for working rules 
 - Every destination's root is a `Surface` or a `Scaffold` that fills the screen. Navigation 3 shows
   both destinations during a transition, so a destination without its own surface is see-through for
   that time.
+- The **launcher icon** (Thomas: an owl standing on a stack of records) has one source,
+  `artwork/render_app_icon.py`: it draws the coloured and the themed icon from primitives and writes
+  `artwork/app_icon.svg`, `artwork/play_store_icon.png` (Google Play's icon guide: 512 px, full square,
+  drawing on the 384 px keyline) and every icon resource. Never edit those files by hand.
+  The brand colours are `#290870`, `#231167` and `#100502`. Everything drawn stays inside the 66 dp
+  circle no mask clips (`AppIconTest`). The heart-shaped face and almond eyes, without ear tufts or
+  round goggle eyes, keep it apart from the owls of known brands.
 - The debug build installs beside a release build (`.debug` suffix, "Librarian (Debug)").
 
 ## Commands

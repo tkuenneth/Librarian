@@ -23,7 +23,8 @@ Hilt uses `jakarta.inject:jakarta.inject-api`, licensed under the Apache License
 ## Material Symbols
 
 The icons in `app/src/main/res/drawable/` are Material Symbols by Google, converted to Android vector
-drawables, except for the launcher icon (`ic_launcher_background.xml` and `ic_launcher_foreground.xml`).
+drawables, except for the launcher icon (`ic_launcher_foreground.xml` and `ic_launcher_monochrome.xml`),
+which is the app's own.
 
 - Source: https://fonts.google.com/icons
 - License: Apache License, Version 2.0, whose text is on the app's *Open source licenses* page
