@@ -16,16 +16,8 @@
 
 package dev.tkuenneth.librarian
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.exclude
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.window.core.layout.WindowSizeClass
@@ -37,13 +29,6 @@ fun screenMargin(): Dp =
     } else {
         COMPACT_MARGIN
     }
-
-fun Modifier.sidePadding(insets: WindowInsets, margin: Dp): Modifier {
-    val sides = insets.only(WindowInsetsSides.Horizontal)
-    return padding(horizontal = margin)
-        .windowInsetsPadding(sides.exclude(WindowInsets(left = margin, right = margin)))
-        .consumeWindowInsets(sides)
-}
 
 val COMPACT_MARGIN = 16.dp
 val MEDIUM_MARGIN = 24.dp

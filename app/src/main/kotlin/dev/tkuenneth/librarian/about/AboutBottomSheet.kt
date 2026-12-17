@@ -22,11 +22,14 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -55,11 +58,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.pm.PackageInfoCompat
 import androidx.core.graphics.drawable.toBitmap
 import androidx.core.net.toUri
+import dev.tkuenneth.librarian.DEFAULT_FADING_EDGE_HEIGHT
 import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.fadingEdge
 import dev.tkuenneth.librarian.navigationBarFadingEdgeHeight
 import dev.tkuenneth.librarian.screenMargin
-import dev.tkuenneth.librarian.sidePadding
 import dev.tkuenneth.librarian.startActivityCatching
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +77,9 @@ fun AboutBottomSheet(onDismissRequest: () -> Unit) {
     val sourceCodeUrl = stringResource(R.string.source_code_url)
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -114,10 +119,10 @@ internal fun AboutContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .sidePadding(WindowInsets.displayCutout, screenMargin())
+            .padding(horizontal = screenMargin())
             .fadingEdge(scrollState, bottomEdgeHeight = bottomEdgeHeight)
             .verticalScroll(scrollState)
-            .padding(bottom = bottomEdgeHeight),
+            .padding(top = DEFAULT_FADING_EDGE_HEIGHT, bottom = bottomEdgeHeight),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {

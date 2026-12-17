@@ -19,9 +19,13 @@ package dev.tkuenneth.librarian.about
 import android.content.Intent
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -48,7 +52,6 @@ import dev.tkuenneth.librarian.R
 import dev.tkuenneth.librarian.fadingEdge
 import dev.tkuenneth.librarian.navigationBarFadingEdgeHeight
 import dev.tkuenneth.librarian.screenMargin
-import dev.tkuenneth.librarian.sidePadding
 import dev.tkuenneth.librarian.startActivityCatching
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,7 +59,9 @@ import dev.tkuenneth.librarian.startActivityCatching
 fun OpenSourceLicensesBottomSheet(onDismissRequest: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismissRequest,
-        modifier = Modifier.statusBarsPadding(),
+        modifier = Modifier
+            .statusBarsPadding()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
         sheetState = rememberBottomSheetState(
             initialValue = SheetValue.Hidden,
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
@@ -79,7 +84,7 @@ fun OpenSourceLicensesBottomSheet(onDismissRequest: () -> Unit) {
             LibrariesContainer(
                 libraries = libraries,
                 modifier = Modifier
-                    .sidePadding(WindowInsets.displayCutout, screenMargin())
+                    .padding(horizontal = screenMargin())
                     .fadingEdge(listState, bottomEdgeHeight = bottomEdgeHeight),
                 lazyListState = listState,
                 detailMode = LibraryDetailMode.Dialog,

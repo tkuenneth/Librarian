@@ -45,8 +45,9 @@ import androidx.core.net.toUri
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import dev.tkuenneth.librarian.R
+import dev.tkuenneth.librarian.DEFAULT_FADING_EDGE_HEIGHT
 import dev.tkuenneth.librarian.LibrarianTheme
+import dev.tkuenneth.librarian.R
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -176,6 +177,16 @@ class AboutBottomSheetTest {
         val window = composeTestRule.onNode(hasScrollAction()).getUnclippedBoundsInRoot()
         val lastEntry = composeTestRule.onNodeWithText(sourceCode).getUnclippedBoundsInRoot()
         assertEquals((window.bottom - bar).value, lastEntry.bottom.value, ROUNDING)
+    }
+
+    @Test
+    fun theIcon_startsBelowTheFade() {
+        show()
+
+        val list = composeTestRule.onNode(hasScrollAction()).getUnclippedBoundsInRoot()
+        val icon = composeTestRule.onNodeWithContentDescription(context.getString(R.string.app_name)).getUnclippedBoundsInRoot()
+
+        assertEquals(DEFAULT_FADING_EDGE_HEIGHT, icon.top - list.top)
     }
 
     private fun String.wordsInOrder(): List<String> = trim().split(Regex("""\s+"""))
