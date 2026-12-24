@@ -30,8 +30,8 @@ android {
         applicationId = "dev.tkuenneth.librarian"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = providers.gradleProperty("release.versionCode").map(String::toInt).getOrElse(6)
-        versionName = providers.gradleProperty("release.versionName").getOrElse("0.0.6")
+        versionCode = providers.gradleProperty("release.versionCode").map(String::toInt).getOrElse(7)
+        versionName = providers.gradleProperty("release.versionName").getOrElse("0.0.7")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         testInstrumentationRunnerArguments["notAnnotation"] = "dev.tkuenneth.librarian.backup.BackupRoundTrip"
     }

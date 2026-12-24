@@ -133,7 +133,8 @@ file carries everything a session needs. It is the only place for working rules 
   (working, a record, no record, an error), or nothing.
 - **Hilt** for injection. `ScanModule` and `DataModule` bind the seams; tests replace them with
   `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
-- One dependency constraint exists only for R8 (Guava for CameraX); the build file says why. A debug build never shows such a problem.
+- One dependency constraint exists only for R8 (Guava for CameraX); the build file says why. A debug
+  build never shows such a problem.
 - `app/src/main/keepRules/rules.keep` keeps LiteRT-LM's classes: its native code looks methods up by
   name, and the library ships no rules of its own (google-ai-edge/LiteRT-LM issue 3739). Without it a
   release build crashes on the first picture.
@@ -156,7 +157,8 @@ file carries everything a session needs. It is the only place for working rules 
 - The **launcher icon** (Thomas: an owl standing on a stack of records) has one source,
   `artwork/render_app_icon.py`: it draws the coloured and the themed icon from primitives and writes
   `artwork/app_icon.svg`, `artwork/play_store_icon.png` (Google Play's icon guide: 512 px, full square,
-  drawing on the 384 px keyline) and every icon resource. Never edit those files by hand.
+  drawing on the 384 px keyline) and every icon resource. Never edit those files by hand; `ArtworkTest`
+  compares them byte for byte with what the script writes.
   The brand colours are `#290870`, `#231167` and `#100502`. Everything drawn stays inside the 66 dp
   circle no mask clips (`AppIconTest`). The heart-shaped face and almond eyes, without ear tufts or
   round goggle eyes, keep it apart from the owls of known brands.

@@ -349,7 +349,7 @@ private fun RecordTile(
                 .background(MaterialTheme.colorScheme.translucentSurface)
                 .padding(horizontal = TITLE_HORIZONTAL_PADDING, vertical = TITLE_VERTICAL_PADDING),
             color = MaterialTheme.colorScheme.onSurface,
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
