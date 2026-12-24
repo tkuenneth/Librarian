@@ -20,6 +20,7 @@ import java.io.File
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -29,22 +30,41 @@ class ArtworkTest {
     @get:Rule
     val project = TemporaryFolder()
 
+    @Before
+    fun requireTheTools() {
+        listOf(PYTHON, "rsvg-convert", "magick").forEach { assumeTrue("$it is not available", isAvailable(it)) }
+    }
+
     @Test
     fun theIconScript_writesTheCommittedIcons_byteForByte() {
-        listOf(PYTHON, "rsvg-convert", "magick").forEach { assumeTrue("$it is not available", isAvailable(it)) }
-        val script = File("../$SCRIPT").copyTo(File(project.root, SCRIPT))
+        val script = File("../$ICON_SCRIPT").copyTo(File(project.root, ICON_SCRIPT))
 
-        val process = ProcessBuilder(PYTHON, "-I", script.path).redirectErrorStream(true).start()
+        run(script)
+
+        assertWritten(ICONS, besides = ICON_SCRIPT)
+    }
+
+    @Test
+    fun thePreviewScript_writesTheCommittedPreview_byteForByte() {
+        run(File("../$PREVIEW_SCRIPT"), project.root.path)
+
+        assertWritten(setOf(PREVIEW))
+    }
+
+    private fun run(script: File, vararg arguments: String) {
+        val process = ProcessBuilder(PYTHON, "-I", script.path, *arguments).redirectErrorStream(true).start()
         val log = process.inputStream.bufferedReader().readText()
         assertEquals("The script failed: $log", 0, process.waitFor())
+    }
 
-        val written = project.root.walk().filter(File::isFile).map { it.relativeTo(project.root).invariantSeparatorsPath }
-        assertEquals(ICONS, written.toSet() - SCRIPT)
-        ICONS.forEach { icon ->
+    private fun assertWritten(expected: Set<String>, besides: String? = null) {
+        val files = project.root.walk().filter(File::isFile).map { it.relativeTo(project.root).invariantSeparatorsPath }
+        assertEquals(expected, files.toSet() - setOfNotNull(besides))
+        expected.forEach { file ->
             assertArrayEquals(
-                "$icon differs from what the script writes",
-                File(project.root, icon).readBytes(),
-                File("../$icon").readBytes(),
+                "$file differs from what the script writes",
+                File(project.root, file).readBytes(),
+                File("../$file").readBytes(),
             )
         }
     }
@@ -54,7 +74,9 @@ class ArtworkTest {
 
     private companion object {
         const val PYTHON = "python3"
-        const val SCRIPT = "artwork/render_app_icon.py"
+        const val ICON_SCRIPT = "artwork/render_app_icon.py"
+        const val PREVIEW_SCRIPT = "artwork/render_github_preview.py"
+        const val PREVIEW = "artwork/GitHub social media preview.png"
         const val RES = "app/src/main/res"
         val ICONS = setOf(
             "artwork/app_icon.svg",

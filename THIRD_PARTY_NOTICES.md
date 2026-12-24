@@ -29,6 +29,15 @@ which is the app's own.
 - Source: https://fonts.google.com/icons
 - License: Apache License, Version 2.0, whose text is on the app's *Open source licenses* page
 
+## Barlow
+
+The GitHub social media preview is lettered in Barlow. The fonts are not part of the app.
+
+- Source: https://github.com/jpt/barlow
+- License: SIL Open Font License, Version 1.1, reproduced in full, unchanged, in
+  [artwork/fonts/OFL.txt](artwork/fonts/OFL.txt). It reads: "Copyright 2017 The Barlow Project Authors
+  (https://github.com/jpt/barlow)"
+
 ## Android skills
 
 `StatusBarProtection.kt` is adapted from the `edge-to-edge` skill by Google.

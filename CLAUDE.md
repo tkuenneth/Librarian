@@ -162,6 +162,9 @@ file carries everything a session needs. It is the only place for working rules 
   The brand colours are `#290870`, `#231167` and `#100502`. Everything drawn stays inside the 66 dp
   circle no mask clips (`AppIconTest`). The heart-shaped face and almond eyes, without ear tufts or
   round goggle eyes, keep it apart from the owls of known brands.
+- The **GitHub social media preview** (`artwork/render_github_preview.py`, also covered by `ArtworkTest`):
+  the name stands on a shelf of records and the icon's owl looks out of its middle "a" (Thomas's idea).
+  `tkuenneth.dev` is the shelf's label. GitHub does not read the file; Thomas uploads it in the settings.
 - The debug build installs beside a release build (`.debug` suffix, "Librarian (Debug)").
 
 ## Commands

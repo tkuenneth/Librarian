@@ -19,6 +19,7 @@ Gemma 4, which the app downloads once (2.5 GB, requires a connection without a d
 - `ANDROID_SERIAL=<serial> scripts/test_records.py` (adds 20 test albums to the debug app, `--remove` deletes them; needs librsvg and ImageMagick)
 - `ANDROID_SERIAL=<emulator> ./gradlew :app:generateReleaseBaselineProfile` (updates the baseline profile on an emulator)
 - `python3 artwork/render_app_icon.py` (recreates all app icon files; needs librsvg and ImageMagick)
+- `python3 artwork/render_github_preview.py` (recreates the GitHub social media preview; needs librsvg and ImageMagick)
 - `git tag 0.0.7 && git push origin 0.0.7` (GitHub builds, signs and publishes the APK of that tag)
 
 ## Third-party software
