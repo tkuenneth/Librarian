@@ -62,6 +62,12 @@ android {
         unitTests {
             isIncludeAndroidResources = true
             all { test ->
+                test.inputs.dir(rootProject.file("artwork"))
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                    .withPropertyName("artwork")
+                test.inputs.dir(layout.projectDirectory.dir("src/main/res"))
+                    .withPathSensitivity(PathSensitivity.RELATIVE)
+                    .withPropertyName("resources")
                 test.inputs.dir(rootProject.file("third_party"))
                     .withPathSensitivity(PathSensitivity.RELATIVE)
                     .withPropertyName("thirdPartyLicenses")
