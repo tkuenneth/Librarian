@@ -136,17 +136,9 @@ abstract class GenerateAboutLibrariesConfig : DefaultTask() {
     }
 
     private fun bundledNotices(androidLibrary: File): List<Notice> = ZipFile(androidLibrary).use { archive ->
-        fun read(name: String) = archive.getEntry(name)?.let { entry -> archive.getInputStream(entry).use { it.readBytes() } }
-        val index = read("third_party_licenses.json")
-        if (index != null) {
-            val texts = checkNotNull(read("third_party_licenses.txt")) { "${androidLibrary.name} has no license texts" }
-            (JsonSlurper().parse(index) as Map<*, *>).map { (component, position) ->
-                val (start, length) = (position as Map<*, *>).let { it["start"] as Int to it["length"] as Int }
-                Notice(component.toString(), texts.decodeToString(start, start + length).trim('\n'))
-            }
-        } else {
-            read("THIRD_PARTY_NOTICE.txt")?.decodeToString()?.let(::splitByComponent).orEmpty()
-        }
+        archive.getEntry("THIRD_PARTY_NOTICE.txt")
+            ?.let { entry -> archive.getInputStream(entry).use { it.readBytes() } }
+            ?.decodeToString()?.let(::splitByComponent).orEmpty()
     }
 
     private fun splitByComponent(notices: String): List<Notice> {
@@ -241,11 +233,6 @@ dependencies {
     }
 
     implementation(libs.litertlm.android)
-    constraints {
-        implementation(libs.androidx.work.runtime) {
-            because("LiteRT-LM 0.20.1 brings WorkManager 2.9.1 with Room 2.5.0, whose keep rules lose the database constructor in R8 (b/392657750)")
-        }
-    }
     implementation(libs.kotlinx.serialization.json)
 
     implementation(libs.androidx.room.runtime)

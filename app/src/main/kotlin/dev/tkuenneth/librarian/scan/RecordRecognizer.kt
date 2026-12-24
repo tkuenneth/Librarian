@@ -154,7 +154,7 @@ class GemmaRecordRecognizer @Inject constructor(
         checkNotNull(engine).createConversation(conversationConfig).use { conversation ->
             val reply = StringBuilder()
             try {
-                conversation.sendMessageAsync(Contents.of(Content.ImageBytes(picture.toPng()), Content.Text(question)))
+                conversation.sendMessageStream(Contents.of(Content.ImageBytes(picture.toPng()), Content.Text(question)))
                     .collect { reply.append(it.toString()) }
             } catch (cancellation: CancellationException) {
                 conversation.cancelProcess()

@@ -50,11 +50,10 @@ class ShippedLicenseTest {
     @Test
     fun theLicencesPage_listsComponentsBundledWithTheLibraries_withTheirOwnCopyrightLines() {
         val copyrightOfComponent = mapOf(
-            "Zstandard" to "Copyright (c) 2016-present, Facebook, Inc.",
+            "Zstandard" to "Copyright (c) Meta Platforms, Inc. and affiliates.",
             "aho-corasick" to "Copyright (c) 2015 Andrew Gallant",
             "XCB library" to "Copyright (C) 2001-2006 Bart Massey, Jamey Sharp, and Josh Triplett.",
             "J2ObjC" to APACHE_LICENSE,
-            "Play Core Software Development Kit" to "Play Core Software Development Kit",
         )
 
         copyrightOfComponent.forEach { (component, copyright) ->

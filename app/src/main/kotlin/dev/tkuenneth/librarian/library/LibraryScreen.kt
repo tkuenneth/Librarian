@@ -44,7 +44,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -312,13 +311,12 @@ internal fun Density.coverSizesInARow(available: Int, preferred: Dp): List<Int> 
     return with(GridCells.Fixed(max(fittingCovers, fewestCovers))) { calculateCrossAxisCellSizes(available, gap) }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun BandName(band: String) {
     Text(
         text = band,
         modifier = Modifier.semantics { heading() },
-        style = MaterialTheme.typography.titleLargeEmphasized,
+        style = MaterialTheme.typography.titleMedium,
     )
 }
 

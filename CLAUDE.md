@@ -72,8 +72,8 @@ file carries everything a session needs. It is the only place for working rules 
   `AboutSheetsOnDeviceTest` guards this.
 - The licences page is **AboutLibraries**. `generateAboutLibrariesConfig` in `app/build.gradle.kts` feeds
   it two things the dependencies' metadata lacks: the folders in `third_party/`, and one entry per
-  component from the notice files inside the Android libraries (LiteRT, LiteRT-LM and Google's Play
-  libraries bundle code whose licences must ship with the app). After a dependency update, look for
+  component from the notice files inside the Android libraries (LiteRT and LiteRT-LM
+  bundle code whose licences must ship with the app). After a dependency update, look for
   libraries that bundle such a file under a new name.
 - The Library's changes are animated with the theme's motion scheme: bands with `animateItem`, covers
   with `animateBounds` (they are not direct list items), the ring, the app bar and the switch to the
@@ -111,7 +111,7 @@ file carries everything a session needs. It is the only place for working rules 
   `SessionConfig`, which replaces the old one. `CameraXScanCameraTest` proves this with the emulator's
   camera, because CameraX's own fakes (`androidx.camera:camera-testing`) are not published.
 - `RecordRecognizer` is the seam for the model (`GemmaRecordRecognizer`): one engine on its own
-  thread, a fresh conversation per question, the answer collected from `sendMessageAsync` (the guide's
+  thread, a fresh conversation per question, the answer collected from `sendMessageStream` (the guide's
   route for coroutines) and parsed from JSON by `parseRecord`. Multi-Token Prediction is on, as the
   LiteRT-LM guide recommends for every GPU task.
 - `ModelStore` is the seam for the model file (`DownloadManagerModelStore`).
@@ -133,8 +133,7 @@ file carries everything a session needs. It is the only place for working rules 
   (working, a record, no record, an error), or nothing.
 - **Hilt** for injection. `ScanModule` and `DataModule` bind the seams; tests replace them with
   `FakeScanModule` and `FakeDataModule` through `@TestInstallIn`.
-- Two dependency constraints exist only for R8 (Guava for CameraX, WorkManager for LiteRT-LM); the
-  build file says why. A debug build never shows such a problem.
+- One dependency constraint exists only for R8 (Guava for CameraX); the build file says why. A debug build never shows such a problem.
 - `app/src/main/keepRules/rules.keep` keeps LiteRT-LM's classes: its native code looks methods up by
   name, and the library ships no rules of its own (google-ai-edge/LiteRT-LM issue 3739). Without it a
   release build crashes on the first picture.
