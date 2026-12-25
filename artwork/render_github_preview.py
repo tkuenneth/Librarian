@@ -23,7 +23,7 @@ SENTENCE_BASELINE = 142
 SENTENCE_SIZE = 43
 NAME_BEFORE_THE_OWL, NAME_AFTER_THE_OWL = "Libr", "rian"
 NAME_SIZE = 284
-NAME_GAP = (555.95, 741.93)
+GAP_IN_THE_NAME_FOR_THE_LETTER_A = (555.95, 741.93)
 LETTER_HEIGHT = 0.514 * NAME_SIZE
 STEM_WIDTH = 40.3
 STEM_LEFT = 682.6
@@ -35,7 +35,7 @@ OWL_PARTS = ("face", "eye-left", "eye-right", "beak")
 OWL_CENTRE = (54, 39.6)
 OWL_SCALE = 3.11
 
-LABEL = "tkuenneth.dev"
+SHELF_LABEL_TEXT = "tkuenneth.dev"
 LABEL_WIDTH, LABEL_HEIGHT = 300, 56
 LABEL_TOP = SHELF_TOP + 4
 LABEL_SIZE = 34
@@ -54,14 +54,14 @@ TITLE_DROPS = (16, 22, 30)
 TITLE_LENGTHS = (26, 38, 52)
 SEED = 33
 
-BRAND_LIGHT = "#4A1FB8"
-BRAND = "#290870"
-BRAND_DARK = "#100502"
+LIGHT_VIOLET = "#4A1FB8"
+DARK_VIOLET = "#290870"
+NEAR_BLACK = "#100502"
 BEHIND_THE_RECORDS = "#1B0550"
 SHELF = "#6D4CC6"
 SHELF_EDGE = "#A48BE6"
 GROOVE = "#7B5BD0"
-SPINES = ("#3A1C8C", "#4B2C9E", "#341680", "#5C3BAE", "#432692", "#2F1278")
+SPINE_VIOLETS = ("#3A1C8C", "#4B2C9E", "#341680", "#5C3BAE", "#432692", "#2F1278")
 AMBER = "#FFB95C"
 CORAL = "#FF5A6E"
 LAVENDER = "#E9DDFF"
@@ -83,7 +83,7 @@ def text(x, y, size, content, colour, weight, anchor="start"):
             f'text-anchor="{anchor}" fill="{colour}">{content}</text>')
 
 
-def grooves():
+def record_grooves_as_rings_around_the_owl():
     drawn = []
     for index, radius in enumerate(range(FIRST_GROOVE, LAST_GROOVE, GROOVE_DISTANCE)):
         stroke = 2.5 if index % WIDE_GROOVE_EVERY else 5
@@ -93,28 +93,28 @@ def grooves():
     return drawn
 
 
-def records():
+def spines_of_vinyl_records_filling_the_shelf_below_the_name():
     chance = random.Random(SEED)
     drawn = [rect(0, SHELF_TOP, WIDTH, HEIGHT - SHELF_TOP, BEHIND_THE_RECORDS)]
     x, index = -10, 0
     while x < WIDTH:
         width = chance.choice(SPINE_WIDTHS)
         top = SPINE_TOP + chance.choice(SPINE_DROPS)
-        plain = chance.choice(SPINES)
+        plain = chance.choice(SPINE_VIOLETS)
         colour = COLOURED_SPINES.get(index, plain)
         drawn.append(rect(x, top, width - 1.5, HEIGHT - top, colour, ' rx="1.5"'))
         drawn.append(rect(x, top, 2, HEIGHT - top, WHITE, ' opacity="0.10"'))
         if width >= TITLED_FROM_WIDTH:
             title_top = top + chance.choice(TITLE_DROPS)
             length = chance.choice(TITLE_LENGTHS)
-            ink, opacity = (BRAND, 0.75) if index in COLOURED_SPINES else (SHELF_EDGE, 0.55)
+            ink, opacity = (DARK_VIOLET, 0.75) if index in COLOURED_SPINES else (SHELF_EDGE, 0.55)
             drawn.append(rect(x + width / 2 - 2.4, title_top, 3.4, length, ink, f' rx="1.7" opacity="{opacity}"'))
         x += width
         index += 1
     return drawn
 
 
-def shelf():
+def shelf_board_the_name_stands_on():
     return [
         rect(0, SHELF_TOP, WIDTH, SHELF_THICKNESS, SHELF),
         rect(0, SHELF_TOP, WIDTH, 3, SHELF_EDGE),
@@ -122,7 +122,7 @@ def shelf():
     ]
 
 
-def owl():
+def owl_face_of_the_app_icon():
     paths = {path.get("id"): path for path in ET.parse(ICON).getroot().iter(SVG + "path")}
     x, y = BOWL_X - OWL_CENTRE[0] * OWL_SCALE, BOWL_Y - OWL_CENTRE[1] * OWL_SCALE
     return [
@@ -132,25 +132,37 @@ def owl():
     ]
 
 
-def name():
+def letter_a_with_the_owl_in_its_round_opening():
+    stem_on_the_right = rect(STEM_LEFT, SHELF_TOP - LETTER_HEIGHT, STEM_WIDTH, LETTER_HEIGHT, WHITE, f' rx="{STEM_ROUNDING}"')
+    round_bowl_on_the_left = circle(BOWL_X, BOWL_Y, BOWL_RADIUS, WHITE)
+    dark_violet_opening = circle(BOWL_X, BOWL_Y, OPENING_RADIUS, DARK_VIOLET)
+    return [stem_on_the_right, round_bowl_on_the_left, dark_violet_opening, *owl_face_of_the_app_icon()]
+
+
+def app_name_with_the_owl_looking_out_of_its_middle_letter_a():
     return [
-        text(NAME_GAP[0], SHELF_TOP, NAME_SIZE, NAME_BEFORE_THE_OWL, WHITE, 700, "end"),
-        text(NAME_GAP[1], SHELF_TOP, NAME_SIZE, NAME_AFTER_THE_OWL, WHITE, 700),
-        rect(STEM_LEFT, SHELF_TOP - LETTER_HEIGHT, STEM_WIDTH, LETTER_HEIGHT, WHITE, f' rx="{STEM_ROUNDING}"'),
-        circle(BOWL_X, BOWL_Y, BOWL_RADIUS, WHITE),
-        circle(BOWL_X, BOWL_Y, OPENING_RADIUS, BRAND),
-        *owl(),
+        text(GAP_IN_THE_NAME_FOR_THE_LETTER_A[0], SHELF_TOP, NAME_SIZE, NAME_BEFORE_THE_OWL, WHITE, 700, "end"),
+        text(GAP_IN_THE_NAME_FOR_THE_LETTER_A[1], SHELF_TOP, NAME_SIZE, NAME_AFTER_THE_OWL, WHITE, 700),
+        *letter_a_with_the_owl_in_its_round_opening(),
     ]
 
 
-def label():
+def lavender_label_hanging_from_the_shelf_board_over_the_records():
     left = CENTRE - LABEL_WIDTH / 2
     rounding = f' rx="{LABEL_ROUNDING}"'
     return [
-        rect(left, LABEL_TOP + 4, LABEL_WIDTH, LABEL_HEIGHT, BRAND_DARK, rounding + ' opacity="0.4" filter="url(#soft)"'),
+        rect(left, LABEL_TOP + 4, LABEL_WIDTH, LABEL_HEIGHT, NEAR_BLACK, rounding + ' opacity="0.4" filter="url(#soft)"'),
         rect(left, LABEL_TOP, LABEL_WIDTH, LABEL_HEIGHT, LAVENDER, rounding),
-        text(CENTRE, LABEL_TOP + 40, LABEL_SIZE, LABEL, BRAND, 700, "middle"),
+        text(CENTRE, LABEL_TOP + 40, LABEL_SIZE, SHELF_LABEL_TEXT, DARK_VIOLET, 700, "middle"),
     ]
+
+
+def violet_ground_lighter_at_the_top_left():
+    return rect(0, 0, WIDTH, HEIGHT, "url(#ground)")
+
+
+def dark_veil_that_calms_the_top_behind_the_sentence():
+    return rect(0, 0, WIDTH, HEIGHT, "url(#calm)")
 
 
 def svg():
@@ -158,25 +170,29 @@ def svg():
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">',
         "<defs>",
         '<linearGradient id="ground" x1="0" y1="0" x2="1" y2="1">'
-        f'<stop offset="0" stop-color="{BRAND_LIGHT}"/><stop offset="1" stop-color="{BRAND}"/></linearGradient>',
+        f'<stop offset="0" stop-color="{LIGHT_VIOLET}"/><stop offset="1" stop-color="{DARK_VIOLET}"/></linearGradient>',
         '<linearGradient id="under" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{BRAND_DARK}" stop-opacity="0.55"/>'
-        f'<stop offset="1" stop-color="{BRAND_DARK}" stop-opacity="0"/></linearGradient>',
+        f'<stop offset="0" stop-color="{NEAR_BLACK}" stop-opacity="0.55"/>'
+        f'<stop offset="1" stop-color="{NEAR_BLACK}" stop-opacity="0"/></linearGradient>',
         f'<radialGradient id="calm" gradientUnits="userSpaceOnUse" cx="{CENTRE}" cy="80" r="620">'
-        f'<stop offset="0" stop-color="{BRAND}" stop-opacity="0.45"/>'
-        f'<stop offset="1" stop-color="{BRAND}" stop-opacity="0"/></radialGradient>',
+        f'<stop offset="0" stop-color="{DARK_VIOLET}" stop-opacity="0.45"/>'
+        f'<stop offset="1" stop-color="{DARK_VIOLET}" stop-opacity="0"/></radialGradient>',
         '<filter id="soft" x="-30%" y="-200%" width="160%" height="500%"><feGaussianBlur stdDeviation="6"/></filter>',
         "</defs>",
-        rect(0, 0, WIDTH, HEIGHT, "url(#ground)"),
-        *grooves(),
-        rect(0, 0, WIDTH, HEIGHT, "url(#calm)"),
-        *records(),
-        *shelf(),
-        *name(),
-        *label(),
-        text(CENTRE, SENTENCE_BASELINE, SENTENCE_SIZE, SENTENCE, SOFT_WHITE, 500, "middle"),
+        violet_ground_lighter_at_the_top_left(),
+        *record_grooves_as_rings_around_the_owl(),
+        dark_veil_that_calms_the_top_behind_the_sentence(),
+        *spines_of_vinyl_records_filling_the_shelf_below_the_name(),
+        *shelf_board_the_name_stands_on(),
+        *app_name_with_the_owl_looking_out_of_its_middle_letter_a(),
+        *lavender_label_hanging_from_the_shelf_board_over_the_records(),
+        one_sentence_above_the_name(),
         "</svg>",
     ]) + "\n"
+
+
+def one_sentence_above_the_name():
+    return text(CENTRE, SENTENCE_BASELINE, SENTENCE_SIZE, SENTENCE, SOFT_WHITE, 500, "middle")
 
 
 def font_environment(folder):
