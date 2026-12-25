@@ -32,13 +32,13 @@ RECORD_Y = 67
 RECORD_RADII = (24, 6.5)
 RECORD_LEFT, RECORD_RIGHT = CENTRE - RECORD_RADII[0], CENTRE + RECORD_RADII[0]
 RECORD_THICKNESS = 3
-RECORD_DISTANCE = 4.5
+RECORD_STEP = 4.5
 LABEL_RADII = (13.5, 3.6)
-THEMED_HOLE_RADII = (17.5, 4.3)
-THEMED_GAP = 15.5
+CUT_OUT_AROUND_THE_FEET_RADII = (17.5, 4.3)
+HALF_OF_THE_GAP_BEHIND_THE_OWL = 15.5
 FOOT_RADII = (3.4, 2.3)
 EYE_RADII = (3, 4.1)
-EYE_TILT = 20
+EYES_LEAN_OUTWARDS_BY_DEGREES = 20
 
 
 def number(value):
@@ -109,11 +109,11 @@ def top_record_edge():
 
 
 def back_of(radii):
-    return RECORD_Y - radii[1] * math.sqrt(1 - (THEMED_GAP / radii[0]) ** 2)
+    return RECORD_Y - radii[1] * math.sqrt(1 - (HALF_OF_THE_GAP_BEHIND_THE_OWL / radii[0]) ** 2)
 
 
 def themed_top_record():
-    gap_left, gap_right = CENTRE - THEMED_GAP, CENTRE + THEMED_GAP
+    gap_left, gap_right = CENTRE - HALF_OF_THE_GAP_BEHIND_THE_OWL, CENTRE + HALF_OF_THE_GAP_BEHIND_THE_OWL
     return closed(
         move(gap_left, back_of(RECORD_RADII)),
         arc(RECORD_RADII, 0, 0, 0, RECORD_LEFT, RECORD_Y),
@@ -121,8 +121,8 @@ def themed_top_record():
         arc(RECORD_RADII, 0, 0, 0, RECORD_RIGHT, RECORD_Y + RECORD_THICKNESS),
         line(RECORD_RIGHT, RECORD_Y),
         arc(RECORD_RADII, 0, 0, 0, gap_right, back_of(RECORD_RADII)),
-        line(gap_right, back_of(THEMED_HOLE_RADII)),
-        arc(THEMED_HOLE_RADII, 0, 1, 1, gap_left, back_of(THEMED_HOLE_RADII)),
+        line(gap_right, back_of(CUT_OUT_AROUND_THE_FEET_RADII)),
+        arc(CUT_OUT_AROUND_THE_FEET_RADII, 0, 1, 1, gap_left, back_of(CUT_OUT_AROUND_THE_FEET_RADII)),
     )
 
 
@@ -130,12 +130,12 @@ def wing(points):
     return closed(move(*points[0]), *(curve(*points[i:i + 3]) for i in range(1, len(points), 3)))
 
 
-BODY = symmetric((54, HEAD_TOP), [
+HEAD_AND_BODY = symmetric((54, HEAD_TOP), [
     (64.5, HEAD_TOP), (71, 28.5), (71, 38),
     (71, 42), (72, 44.5), (72, 49),
     (72, 57.5), (65, 63.5), (54, 63.5),
 ])
-FACE = symmetric((54, 30.5), [
+HEART_SHAPED_FACE = symmetric((54, 30.5), [
     (56, 27), (59, 25.5), (62, 25.5),
     (66.5, 25.5), (69, 29.5), (69, 34.5),
     (69, 42.5), (61.5, 47), (54, 51),
@@ -146,37 +146,37 @@ LEFT_WING = [
     (40.5, 61.5), (36, 56), (36, 49),
     (36, 47), (36.2, 45.5), (36.6, 44),
 ]
-LEFT_EYE = ellipse(46.6, 35.5, EYE_RADII, -EYE_TILT)
-RIGHT_EYE = ellipse(61.4, 35.5, EYE_RADII, EYE_TILT)
+LEFT_EYE = ellipse(46.6, 35.5, EYE_RADII, -EYES_LEAN_OUTWARDS_BY_DEGREES)
+RIGHT_EYE = ellipse(61.4, 35.5, EYE_RADII, EYES_LEAN_OUTWARDS_BY_DEGREES)
 LEFT_FOOT = ellipse(48.8, 64.5, FOOT_RADII)
 RIGHT_FOOT = ellipse(59.2, 64.5, FOOT_RADII)
-LOWER_RECORDS = [
-    ("record-bottom", record_edge(RECORD_Y + 2 * RECORD_DISTANCE)),
-    ("record-middle", record_edge(RECORD_Y + RECORD_DISTANCE)),
+FRONT_RIMS_OF_THE_LOWER_RECORDS = [
+    ("lowest vinyl record: only its front rim shows", "record-bottom", NEAR_BLACK, record_edge(RECORD_Y + 2 * RECORD_STEP)),
+    ("middle vinyl record: only its front rim shows", "record-middle", NEAR_BLACK, record_edge(RECORD_Y + RECORD_STEP)),
 ]
 
-COLOURED = [(name, NEAR_BLACK, path) for name, path in LOWER_RECORDS] + [
-    ("record-top-edge", NEAR_BLACK, top_record_edge()),
-    ("record-top", INDIGO, ellipse(CENTRE, RECORD_Y, RECORD_RADII)),
-    ("record-label", AMBER, ellipse(CENTRE, RECORD_Y, LABEL_RADII)),
-    ("foot-left", WHITE, LEFT_FOOT),
-    ("foot-right", WHITE, RIGHT_FOOT),
-    ("body", VIOLET, BODY),
-    ("wing-left", WING_VIOLET, wing(LEFT_WING)),
-    ("wing-right", WING_VIOLET, wing(mirror(LEFT_WING))),
-    ("face", WHITE, FACE),
-    ("eye-left", NEAR_BLACK, LEFT_EYE),
-    ("eye-right", NEAR_BLACK, RIGHT_EYE),
-    ("beak", AMBER, BEAK),
+OWL_STANDING_ON_A_STACK_OF_THREE_VINYL_RECORDS = FRONT_RIMS_OF_THE_LOWER_RECORDS + [
+    ("top vinyl record, seen at a slant: front rim", "record-top-edge", NEAR_BLACK, top_record_edge()),
+    ("top vinyl record: surface", "record-top", INDIGO, ellipse(CENTRE, RECORD_Y, RECORD_RADII)),
+    ("top vinyl record: paper label in the middle", "record-label", AMBER, ellipse(CENTRE, RECORD_Y, LABEL_RADII)),
+    ("owl: left foot, standing on the label", "foot-left", WHITE, LEFT_FOOT),
+    ("owl: right foot, standing on the label", "foot-right", WHITE, RIGHT_FOOT),
+    ("owl: head and body in one egg shape", "body", VIOLET, HEAD_AND_BODY),
+    ("owl: left wing, folded against the body", "wing-left", WING_VIOLET, wing(LEFT_WING)),
+    ("owl: right wing, folded against the body", "wing-right", WING_VIOLET, wing(mirror(LEFT_WING))),
+    ("owl: heart-shaped face", "face", WHITE, HEART_SHAPED_FACE),
+    ("owl: left eye, an upright oval", "eye-left", NEAR_BLACK, LEFT_EYE),
+    ("owl: right eye, an upright oval", "eye-right", NEAR_BLACK, RIGHT_EYE),
+    ("owl: narrow beak between and below the eyes", "beak", AMBER, BEAK),
 ]
-THEMED = [(name, WHITE, path) for name, path in LOWER_RECORDS] + [
-    ("record-top", WHITE, themed_top_record()),
-    ("foot-left", WHITE, LEFT_FOOT),
-    ("foot-right", WHITE, RIGHT_FOOT),
-    ("body-without-face", WHITE, f"{BODY} {FACE}"),
-    ("eye-left", WHITE, LEFT_EYE),
-    ("eye-right", WHITE, RIGHT_EYE),
-    ("beak", WHITE, BEAK),
+OWL_AND_RECORDS_IN_ONE_COLOUR_WITHOUT_WINGS_AND_LABEL = [(what, name, WHITE, path) for what, name, _, path in FRONT_RIMS_OF_THE_LOWER_RECORDS] + [
+    ("top vinyl record as a ring, open at the back where the owl stands", "record-top", WHITE, themed_top_record()),
+    ("owl: left foot", "foot-left", WHITE, LEFT_FOOT),
+    ("owl: right foot", "foot-right", WHITE, RIGHT_FOOT),
+    ("owl: head and body with the heart-shaped face cut out", "body-without-face", WHITE, f"{HEAD_AND_BODY} {HEART_SHAPED_FACE}"),
+    ("owl: left eye, an upright oval", "eye-left", WHITE, LEFT_EYE),
+    ("owl: right eye, an upright oval", "eye-right", WHITE, RIGHT_EYE),
+    ("owl: narrow beak between and below the eyes", "beak", WHITE, BEAK),
 ]
 
 
@@ -196,14 +196,14 @@ def svg(transform=""):
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{SIZE}" height="{SIZE}" viewBox="0 0 {SIZE} {SIZE}">',
         f'  <rect id="background" width="{SIZE}" height="{SIZE}" fill="{LAVENDER}"/>',
         f'  <g id="foreground"{transform}>',
-        *(f'    <path id="{name}" fill="{colour}" d="{path}"/>' for name, colour, path in COLOURED),
+        *(f'    <path id="{name}" fill="{colour}" d="{path}"/>' for _, name, colour, path in OWL_STANDING_ON_A_STACK_OF_THREE_VINYL_RECORDS),
         "  </g>",
         "</svg>",
     ]
 
 
 def write_store_icon():
-    bottom = RECORD_Y + 2 * RECORD_DISTANCE + RECORD_THICKNESS + RECORD_RADII[1]
+    bottom = RECORD_Y + 2 * RECORD_STEP + RECORD_THICKNESS + RECORD_RADII[1]
     middle = CENTRE + ((HEAD_TOP + bottom) / 2 - CENTRE) * SCALE
     scale = SIZE * STORE_KEYLINE / ((bottom - HEAD_TOP) * SCALE)
     transform = f' transform="translate({CENTRE} {CENTRE}) scale({scale}) translate({-CENTRE} {-middle})"'
@@ -234,7 +234,7 @@ def write_layer(target, shapes):
         f'    android:viewportWidth="{SIZE}"',
         f'    android:viewportHeight="{SIZE}">',
     ]
-    for _, colour, path in shapes:
+    for _, _, colour, path in shapes:
         lines.append("    <path")
         lines.append(f'        android:fillColor="{colour}"')
         if path.count("M") > 1:
@@ -258,6 +258,6 @@ def write_adaptive():
 write(SVG, svg())
 write_store_icon()
 write_background()
-write_layer(FOREGROUND, COLOURED)
-write_layer(MONOCHROME, THEMED)
+write_layer(FOREGROUND, OWL_STANDING_ON_A_STACK_OF_THREE_VINYL_RECORDS)
+write_layer(MONOCHROME, OWL_AND_RECORDS_IN_ONE_COLOUR_WITHOUT_WINGS_AND_LABEL)
 write_adaptive()
