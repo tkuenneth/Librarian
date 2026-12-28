@@ -185,15 +185,15 @@ file carries everything a session needs. It is the only place for working rules 
 
 ## Releases
 
-- The repo is public. A pushed git tag starts `.github/workflows/release.yml`, which builds the
-  minified release APK, signs it with Thomas's Librarian key from the repo secrets (`SIGNING_KEY`,
-  `KEY_STORE_PASSWORD`, `KEY_PASSWORD`, `ALIAS`) and publishes it as a GitHub Release. Obtainium on
-  his phone installs from there.
-- The tag is the version name and the workflow's run number is the version code, passed in as
-  `release.versionName` and `release.versionCode`. The numbers in `app/build.gradle.kts` are only
-  the fallback for local builds; they and the README's tag command are bumped when Thomas asks.
-- **Only Thomas decides when a tag is pushed.** Claude tags and pushes one only when he asks for a
-  release in that request.
+- The repo is public. `.github/workflows/release.yml` is started by hand on GitHub, as in Thomas's other
+  apps. It builds the minified release APK, signs it with Thomas's Librarian key from the repo secrets
+  (`SIGNING_KEY`, `KEY_STORE_PASSWORD`, `KEY_PASSWORD`, `ALIAS`), creates the tag and publishes the APK as a
+  GitHub Release. Obtainium on his phone installs from there.
+- `versionCode` and `versionName` in `app/build.gradle.kts` are the version; the version name becomes the
+  tag, and the workflow stops if that tag exists. The release notes are
+  `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`; without that file it stops
+  too. All are updated when Thomas asks, and the bump is pushed before the workflow starts.
+- **Only Thomas decides when a release is made**, and he starts the workflow.
 - The release build is minified. After a change to dependencies, navigation keys or anything else
   R8 could touch, build `:app:assembleRelease` once before calling the step done.
 

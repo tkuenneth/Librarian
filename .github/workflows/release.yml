@@ -1,9 +1,7 @@
 name: Build and Release APK
 
 on:
-  push:
-    tags:
-      - '*'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -78,16 +76,15 @@ jobs:
 
       - name: Get Version Info
         id: version_info
-        env:
-          VERSION_NAME: ${{ github.ref_name }}
-          VERSION_CODE: ${{ github.run_number }}
         run: |
+          VERSION_CODE=$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n 1 | grep -oE '[0-9]+')
+          VERSION_NAME=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
           if ! [[ "$VERSION_CODE" =~ ^[0-9]+$ ]]; then
-            echo "Error: unexpected run number '$VERSION_CODE'"
+            echo "Error: could not read a numeric versionCode from app/build.gradle.kts (got '$VERSION_CODE')"
             exit 1
           fi
           if ! [[ "$VERSION_NAME" =~ ^[0-9A-Za-z][0-9A-Za-z._+-]*$ ]]; then
-            echo "Error: unexpected tag '$VERSION_NAME'"
+            echo "Error: unexpected versionName '$VERSION_NAME'"
             exit 1
           fi
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
@@ -101,12 +98,11 @@ jobs:
       - name: Build Release APK
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION_CODE: ${{ steps.version_info.outputs.version_code }}
-          VERSION_NAME: ${{ steps.version_info.outputs.version_name }}
-        run: ./gradlew :app:assembleRelease "-Prelease.versionCode=$VERSION_CODE" "-Prelease.versionName=$VERSION_NAME" "-Pgithub.pat=$GH_TOKEN"
+        run: ./gradlew :app:assembleRelease "-Pgithub.pat=$GH_TOKEN"
 
-      - name: Collect aligned APK
+      - name: Collect aligned APK and release notes
         env:
+          VERSION_CODE: ${{ steps.version_info.outputs.version_code }}
           SIGNING_BUILD_TOOLS: ${{ steps.bt.outputs.version }}
           OUT: ${{ runner.temp }}/out
         run: |
@@ -114,6 +110,12 @@ jobs:
           "$ANDROID_HOME/build-tools/$SIGNING_BUILD_TOOLS/zipalign" -v -p 4 \
             app/build/outputs/apk/release/app-release-unsigned.apk \
             "$OUT/app-release-aligned.apk"
+          CHANGELOG_FILE="fastlane/metadata/android/en-US/changelogs/${VERSION_CODE}.txt"
+          if [ ! -f "$CHANGELOG_FILE" ]; then
+            echo "Error: $CHANGELOG_FILE is missing. Write the release notes before releasing."
+            exit 1
+          fi
+          cp "$CHANGELOG_FILE" "$OUT/release_notes.txt"
 
       - name: Store aligned, unsigned APK for the publish job
         id: upload
@@ -190,14 +192,22 @@ jobs:
           REPO: ${{ github.repository }}
           TAG: ${{ needs.build.outputs.version_name }}
           APK: ${{ steps.sign.outputs.signedReleaseFile }}
+          NOTES: ${{ runner.temp }}/in/release_notes.txt
         run: |
           if ! [[ "$TAG" =~ ^[0-9A-Za-z][0-9A-Za-z._+-]*$ ]] || ! git check-ref-format "refs/tags/$TAG"; then
-            echo "Error: unexpected tag '$TAG'"
+            echo "Error: unexpected versionName '$TAG'"
             exit 1
           fi
 
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            echo "Error: a release for $TAG already exists. Push a new tag."
+          set +e
+          git ls-remote --exit-code --tags "https://github.com/${REPO}.git" "refs/tags/$TAG" >/dev/null 2>&1
+          LS_REMOTE=$?
+          set -e
+          if [ "$LS_REMOTE" -eq 0 ]; then
+            echo "Error: tag $TAG already exists. Bump versionName before releasing."
+            exit 1
+          elif [ "$LS_REMOTE" -ne 2 ]; then
+            echo "Error: could not check tags (git ls-remote exit code $LS_REMOTE)."
             exit 1
           fi
 
@@ -210,9 +220,9 @@ jobs:
 
           gh release create "$TAG" \
             --repo "$REPO" \
-            --verify-tag \
+            --target "$GITHUB_SHA" \
             --title "Release $TAG" \
-            --generate-notes \
+            --notes-file "$NOTES" \
             "$APK"
 
           trap - ERR INT TERM
