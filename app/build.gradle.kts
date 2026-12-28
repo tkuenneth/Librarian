@@ -186,6 +186,8 @@ androidComponents {
 aboutLibraries {
     collect {
         configPath = generateAboutLibrariesConfig.flatMap { it.config }
+        fetchRemoteLicense = true
+        gitHubApiToken = providers.gradleProperty("github.pat")
     }
 }
 

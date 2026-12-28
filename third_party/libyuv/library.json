@@ -9,6 +9,6 @@
   "name": "libyuv",
   "website": "https://chromium.googlesource.com/libyuv/libyuv",
   "licenses": [
-    "libyuv"
+    "BSD-3-Clause"
   ]
 }

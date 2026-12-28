@@ -32,6 +32,7 @@ class ShippedLicenseTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val page =
         JSONObject(context.resources.openRawResource(R.raw.aboutlibraries).bufferedReader().use { it.readText() })
+    private val libraries = page.getJSONArray("libraries").let { all -> List(all.length(), all::getJSONObject) }
 
     @Test
     fun theLicencesPage_listsLibyuvFromCameraX_withTheTextOfItsLicense() {
@@ -42,7 +43,6 @@ class ShippedLicenseTest {
     fun theLicencesPage_showsTheNoticesOfJakartaInject_besideItsLicense() {
         val texts = licenseTextsOf(library("jakarta.inject:jakarta.inject-api"))
 
-        assertEquals(2, texts.size)
         assertTrue("The Apache License is missing", texts.any { APACHE_LICENSE in it })
         assertTrue("The notices are missing", File("../third_party/jakarta.inject/NOTICE.md").readText() in texts)
     }
@@ -64,7 +64,7 @@ class ShippedLicenseTest {
 
     @Test
     fun theLicencesPage_takesNoLineInsideANoticeForAComponent() {
-        val components = page.getJSONArray("libraries").let { all -> List(all.length()) { all.getJSONObject(it).getString("name") } }
+        val components = libraries.map { it.getString("name") }
 
         assertEquals(emptyList<String>(), components.filter { it == "Files" || it.startsWith("From ") })
     }
@@ -79,11 +79,26 @@ class ShippedLicenseTest {
         assertEquals(emptyList<String>(), withoutBoth)
     }
 
-    private fun library(uniqueId: String): JSONObject {
-        val libraries = page.getJSONArray("libraries").let { all -> List(all.length(), all::getJSONObject) }
-        return checkNotNull(libraries.singleOrNull { it.getString("uniqueId") == uniqueId }) {
-            "The licences page does not list $uniqueId among ${libraries.size} libraries"
-        }
+    @Test
+    fun noLicenceOnThePage_hasABlankWhereTheCopyrightHolderBelongs() {
+        val licenses = page.getJSONObject("licenses")
+
+        val withBlanks = licenses.keys().asSequence().filterNot { it.startsWith(BUNDLED_NOTICE) }
+            .filter { BLANK in licenses.getJSONObject(it).optString("content") }.toList()
+
+        assertEquals(emptyList<String>(), withBlanks)
+    }
+
+    @Test
+    fun theTextOfLibyuv_isShownOnlyAtCameraXAndLibyuv() {
+        val text = File("../third_party/libyuv/LICENSE").readText()
+        val showingIt = libraries.filter { text in licenseTextsOf(it) }.map { it.getString("uniqueId") }
+
+        assertEquals(setOf("androidx.camera:camera-core", "org.chromium.libyuv:libyuv"), showingIt.toSet())
+    }
+
+    private fun library(uniqueId: String): JSONObject = checkNotNull(libraries.singleOrNull { it.getString("uniqueId") == uniqueId }) {
+        "The licences page does not list $uniqueId among ${libraries.size} libraries"
     }
 
     private fun licenseTextsOf(library: JSONObject): List<String> = library.getJSONArray("licenses").let { hashes ->
@@ -92,5 +107,7 @@ class ShippedLicenseTest {
 
     private companion object {
         const val APACHE_LICENSE = "Apache License"
+        const val BUNDLED_NOTICE = "notice-"
+        val BLANK = Regex("<<var|copyright (\\(c\\) )?[<\\[]year[>\\]] [<\\[](owner|copyright holders?|fullname)[>\\]]", RegexOption.IGNORE_CASE)
     }
 }

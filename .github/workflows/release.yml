@@ -93,11 +93,17 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
 
+      - name: Check the list of open source licenses
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./gradlew :app:testDebugUnitTest --tests '*ShippedLicenseTest*' "-Pgithub.pat=$GH_TOKEN"
+
       - name: Build Release APK
         env:
+          GH_TOKEN: ${{ github.token }}
           VERSION_CODE: ${{ steps.version_info.outputs.version_code }}
           VERSION_NAME: ${{ steps.version_info.outputs.version_name }}
-        run: ./gradlew :app:assembleRelease "-Prelease.versionCode=$VERSION_CODE" "-Prelease.versionName=$VERSION_NAME"
+        run: ./gradlew :app:assembleRelease "-Prelease.versionCode=$VERSION_CODE" "-Prelease.versionName=$VERSION_NAME" "-Pgithub.pat=$GH_TOKEN"
 
       - name: Collect aligned APK
         env:

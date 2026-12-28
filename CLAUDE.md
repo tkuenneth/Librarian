@@ -73,8 +73,9 @@ file carries everything a session needs. It is the only place for working rules 
 - The licences page is **AboutLibraries**. `generateAboutLibrariesConfig` in `app/build.gradle.kts` feeds
   it two things the dependencies' metadata lacks: the folders in `third_party/`, and one entry per
   component from the notice files inside the Android libraries (LiteRT and LiteRT-LM
-  bundle code whose licences must ship with the app). After a dependency update, look for
-  libraries that bundle such a file under a new name.
+  bundle code whose licences must ship with the app). The build fetches the original licence texts
+  from GitHub; the release workflow passes a token for that and runs `ShippedLicenseTest` first.
+  After a dependency update, look for libraries that bundle such a file under a new name.
 - The Library's changes are animated with the theme's motion scheme: bands with `animateItem`, covers
   with `animateBounds` (they are not direct list items), the ring, the app bar and the switch to the
   empty text. `bands` is null until the database has answered, so the empty text never flashes.
